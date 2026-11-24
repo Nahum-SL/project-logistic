@@ -1,0 +1,104 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"project-logistic/backend/internal/platform/config"
+	"project-logistic/backend/internal/platform/database"
+	"project-logistic/backend/internal/platform/httpserver"
+	"project-logistic/backend/internal/suppliers"
+)
+
+const shutdownTimeout = 10 * time.Second
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
+	if err := run(logger); err != nil {
+		logger.Error("application stopped with an error", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	db, err := database.New(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("initialize database: %w", err)
+	}
+	defer db.Close()
+
+	// Suppliers
+	supplierRepository := suppliers.NewRepository(db)
+	supplierService := suppliers.NewService(supplierRepository)
+	supplierHandler := suppliers.NewHTTPHandler(supplierService, logger)
+
+	handler := httpserver.NewHandler(
+		db,
+		logger,
+		supplierHandler,
+	)
+
+	server := httpserver.New(
+		fmt.Sprintf(":%d", cfg.HTTPPort),
+		handler,
+	)
+
+	serverErrors := make(chan error, 1)
+
+	go func() {
+		logger.Info(
+			"HTTP server starting",
+			"address", server.Addr,
+			"environment", cfg.AppEnv,
+		)
+
+		serverErrors <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serverErrors:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server: %w", err)
+		}
+
+		return nil
+
+	case <-ctx.Done():
+		logger.Info("shutdown signal received")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(
+		context.Background(),
+		shutdownTimeout,
+	)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		_ = server.Close()
+		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+
+	logger.Info("HTTP server stopped gracefully")
+
+	return nil
+}

@@ -1,0 +1,36 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+/backend/keys.txt
+
+# Go
+/backend/bin/
+/backend/tmp/
+*.test
+*.out
+coverage.out
+coverage.html
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+
+# Logs
+*.log
+logs/
+
+# IDEs
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Personal notes
+responsability.md
+rules.md
+image.png

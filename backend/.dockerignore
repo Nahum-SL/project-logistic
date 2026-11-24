@@ -1,0 +1,16 @@
+.git
+.gitignore
+
+.env
+.env.*
+**/.env
+**/.env.*
+
+keys.txt
+**/keys.txt
+
+coverage.out
+*.test
+
+**responsability.md
+**rules.md

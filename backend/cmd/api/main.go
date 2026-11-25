@@ -14,7 +14,9 @@ import (
 	"project-logistic/backend/internal/platform/config"
 	"project-logistic/backend/internal/platform/database"
 	"project-logistic/backend/internal/platform/httpserver"
+	"project-logistic/backend/internal/purchases"
 	"project-logistic/backend/internal/suppliers"
+	"project-logistic/backend/internal/vehicles"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -52,10 +54,21 @@ func run(logger *slog.Logger) error {
 	supplierService := suppliers.NewService(supplierRepository)
 	supplierHandler := suppliers.NewHTTPHandler(supplierService, logger)
 
+	// Purchases
+	purchaseRepository := purchases.NewRepository(db)
+	purchaseService := purchases.NewService(purchaseRepository)
+	purchaseHandler := purchases.NewHTTPHandler(purchaseService, logger)
+
+	vehicleRepository := vehicles.NewRepository(db)
+	vehicleService := vehicles.NewService(vehicleRepository)
+	vehicleHandler := vehicles.NewHTTPHandler(vehicleService, logger)
+
 	handler := httpserver.NewHandler(
 		db,
 		logger,
 		supplierHandler,
+		purchaseHandler,
+		vehicleHandler,
 	)
 
 	server := httpserver.New(

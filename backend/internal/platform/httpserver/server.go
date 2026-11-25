@@ -29,6 +29,8 @@ func NewHandler(
 	db DBPinger,
 	logger *slog.Logger,
 	supplierHandler http.Handler,
+	purchaseHandler http.Handler,
+	vehicleHandler http.Handler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -60,7 +62,16 @@ func NewHandler(
 		})
 	})
 
-	mux.Handle("/api/v1/", supplierHandler)
+	mux.Handle("/api/v1/suppliers", supplierHandler)
+	mux.Handle("/api/v1/suppliers/", supplierHandler)
+
+	mux.Handle("/api/v1/purchases", purchaseHandler)
+	mux.Handle("/api/v1/purchases/", purchaseHandler)
+
+	mux.Handle("/api/v1/vehicles", vehicleHandler)
+	mux.Handle("/api/v1/vehicles/", vehicleHandler)
+
+	mux.Handle("/api/v1/purchase-items/", vehicleHandler)
 
 	return mux
 }

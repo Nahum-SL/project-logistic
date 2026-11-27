@@ -11,6 +11,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"project-logistic/backend/internal/platform/httpx"
 )
 
 const validCreateBody = `{
@@ -75,7 +77,7 @@ func jsonRequest(method, target, body string) *http.Request {
 func errorMessage(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	t.Helper()
 
-	var response errorResponse
+	var response httpx.ErrorResponse
 
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("decode error response %q: %v", recorder.Body.String(), err)
@@ -213,7 +215,7 @@ func TestHandlerCreateRejectsOversizedBody(t *testing.T) {
 
 	body := fmt.Sprintf(
 		`{"document_type":"Invoice","title":%q,"purchase_ids":[1]}`,
-		strings.Repeat("a", maxRequestBodyBytes),
+		strings.Repeat("a", httpx.MaxRequestBodyBytes),
 	)
 
 	recorder := serve(handler, jsonRequest(http.MethodPost, "/api/v1/documents", body))

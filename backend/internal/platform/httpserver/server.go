@@ -31,6 +31,7 @@ func NewHandler(
 	supplierHandler http.Handler,
 	purchaseHandler http.Handler,
 	vehicleHandler http.Handler,
+	documentHandler http.Handler,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -72,6 +73,15 @@ func NewHandler(
 	mux.Handle("/api/v1/vehicles/", vehicleHandler)
 
 	mux.Handle("/api/v1/purchase-items/", vehicleHandler)
+
+	mux.Handle("/api/v1/documents", documentHandler)
+	mux.Handle("/api/v1/documents/", documentHandler)
+
+	// Sub-resources owned by the documents module. These patterns are more
+	// specific than the "/api/v1/purchases/" and "/api/v1/vehicles/" prefixes
+	// above, so ServeMux routes them to the documents handler.
+	mux.Handle("/api/v1/purchases/{id}/documents", documentHandler)
+	mux.Handle("/api/v1/vehicles/{id}/documents", documentHandler)
 
 	return mux
 }

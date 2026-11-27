@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"project-logistic/backend/internal/documents"
 	"project-logistic/backend/internal/platform/config"
 	"project-logistic/backend/internal/platform/database"
 	"project-logistic/backend/internal/platform/httpserver"
@@ -59,9 +60,15 @@ func run(logger *slog.Logger) error {
 	purchaseService := purchases.NewService(purchaseRepository)
 	purchaseHandler := purchases.NewHTTPHandler(purchaseService, logger)
 
+	// Vehicle
 	vehicleRepository := vehicles.NewRepository(db)
 	vehicleService := vehicles.NewService(vehicleRepository)
 	vehicleHandler := vehicles.NewHTTPHandler(vehicleService, logger)
+
+	// Documents
+	documentRepository := documents.NewRepository(db)
+	documentService := documents.NewService(documentRepository)
+	documentHandler := documents.NewHTTPHandler(documentService, logger)
 
 	handler := httpserver.NewHandler(
 		db,
@@ -69,6 +76,7 @@ func run(logger *slog.Logger) error {
 		supplierHandler,
 		purchaseHandler,
 		vehicleHandler,
+		documentHandler,
 	)
 
 	server := httpserver.New(

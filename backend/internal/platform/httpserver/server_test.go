@@ -24,6 +24,7 @@ func TestHealthLive(t *testing.T) {
 		http.NotFoundHandler(),
 		http.NotFoundHandler(),
 		http.NotFoundHandler(),
+		http.NotFoundHandler(),
 	)
 
 	req := httptest.NewRequest(http.MethodGet, "/health/live", nil)
@@ -68,6 +69,7 @@ func TestHealthReady(t *testing.T) {
 				http.NotFoundHandler(),
 				http.NotFoundHandler(),
 				http.NotFoundHandler(),
+				http.NotFoundHandler(),
 			)
 
 			req := httptest.NewRequest(http.MethodGet, "/health/ready", nil)
@@ -101,6 +103,7 @@ func TestHealthReadyRejectsUnsupportedMethod(t *testing.T) {
 		http.NotFoundHandler(),
 		http.NotFoundHandler(),
 		http.NotFoundHandler(),
+		http.NotFoundHandler(),
 	)
 
 	req := httptest.NewRequest(http.MethodPost, "/health/ready", nil)
@@ -128,6 +131,7 @@ func TestVehicleRoutesAreMounted(t *testing.T) {
 		http.NotFoundHandler(),
 		http.NotFoundHandler(),
 		vehicleHandler,
+		http.NotFoundHandler(),
 	)
 
 	tests := []struct {
@@ -179,12 +183,17 @@ func TestBusinessRoutesAreDispatchedToTheirOwnHandlers(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	documentHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+
 	handler := NewHandler(
 		mockDBPinger{},
 		slog.New(slog.DiscardHandler),
 		supplierHandler,
 		purchaseHandler,
 		vehicleHandler,
+		documentHandler,
 	)
 
 	tests := []struct {

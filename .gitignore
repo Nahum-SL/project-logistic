@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 
+.vscode
+
 /backend/keys.txt
 
 # Go

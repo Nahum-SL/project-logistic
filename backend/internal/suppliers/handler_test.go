@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"project-logistic/backend/internal/platform/httpx"
 )
 
 func newTestHTTPHandler(repo *fakeSupplierRepository) http.Handler {
@@ -90,7 +92,7 @@ func TestHTTPHandlerCreateRejectsInvalidRequests(t *testing.T) {
 		{
 			name:        "body too large",
 			contentType: "application/json",
-			body:        fmt.Sprintf(`{"legal_name":"%s"}`, strings.Repeat("a", maxRequestBodyBytes)),
+			body:        fmt.Sprintf(`{"legal_name":"%s"}`, strings.Repeat("a", httpx.MaxRequestBodyBytes)),
 			expected:    http.StatusRequestEntityTooLarge,
 		},
 	}

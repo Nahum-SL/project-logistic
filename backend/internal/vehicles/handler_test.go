@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"project-logistic/backend/internal/platform/httpx"
 )
 
 func newTestVehicleHTTPHandler(repo *mockRepository) http.Handler {
@@ -162,7 +164,7 @@ func TestHTTPHandlerCreateRejectsInvalidRequests(t *testing.T) {
 			contentType: "application/json",
 			body: fmt.Sprintf(
 				`{"purchase_item_id":1,"brand":"%s"}`,
-				strings.Repeat("a", maxRequestBodyBytes),
+				strings.Repeat("a", httpx.MaxRequestBodyBytes),
 			),
 			expected: http.StatusRequestEntityTooLarge,
 		},
@@ -286,7 +288,7 @@ func TestHTTPHandlerCreateErrors(t *testing.T) {
 				)
 			}
 
-			var response errorResponse
+			var response httpx.ErrorResponse
 			if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 				t.Fatalf("decode error response: %v", err)
 			}
@@ -422,7 +424,7 @@ func TestHTTPHandlerGetByIDErrors(t *testing.T) {
 			}
 
 			if tt.expectedMessage != "" {
-				var response errorResponse
+				var response httpx.ErrorResponse
 
 				if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 					t.Fatalf("decode error response: %v", err)

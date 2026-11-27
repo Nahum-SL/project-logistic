@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"project-logistic/backend/internal/platform/httpx"
 )
 
 func newTestPurchaseHTTPHandler(repo *fakePurchaseRepository) http.Handler {
@@ -149,7 +151,7 @@ func TestHTTPHandlerCreateRejectsInvalidRequests(t *testing.T) {
 			contentType: "application/json",
 			body: fmt.Sprintf(
 				`{"supplier_id":1,"items":[],"padding":"%s"}`,
-				strings.Repeat("a", maxRequestBodyBytes),
+				strings.Repeat("a", httpx.MaxRequestBodyBytes),
 			),
 			expected: http.StatusRequestEntityTooLarge,
 		},
@@ -212,7 +214,7 @@ func TestHTTPHandlerCreateValidation(t *testing.T) {
 		)
 	}
 
-	var response errorResponse
+	var response httpx.ErrorResponse
 	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 		t.Fatalf("decode error response: %v", err)
 	}
@@ -288,7 +290,7 @@ func TestHTTPHandlerCreateErrors(t *testing.T) {
 				)
 			}
 
-			var response errorResponse
+			var response httpx.ErrorResponse
 			if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 				t.Fatalf("decode error response: %v", err)
 			}
@@ -415,7 +417,7 @@ func TestHTTPHandlerGetByIDErrors(t *testing.T) {
 				)
 			}
 
-			var response errorResponse
+			var response httpx.ErrorResponse
 			if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 				t.Fatalf("decode error response: %v", err)
 			}
@@ -591,7 +593,7 @@ func TestHTTPHandlerListErrors(t *testing.T) {
 		)
 	}
 
-	var response errorResponse
+	var response httpx.ErrorResponse
 	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 		t.Fatalf("decode error response: %v", err)
 	}

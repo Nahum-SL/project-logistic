@@ -1,3 +1,4 @@
+
 name: project-logistic
 
 services:
@@ -7,18 +8,22 @@ services:
       dockerfile: Dockerfile
     container_name: project-logistic-api
     restart: unless-stopped
+    env_file:
+      - ./backend/.env
     environment:
-      APP_ENV: ${APP_ENV:-development}
-      HTTP_PORT: 8080
-      DB_HOST: mariadb
-      DB_PORT: 3306
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
+      HTTP_PORT: "8080"
+      DB_HOST: project-logistic-db
+      DB_PORT: "3306"
     ports:
       - "127.0.0.1:8080:8080"
     networks:
       - yonda-net
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 networks:
   yonda-net:

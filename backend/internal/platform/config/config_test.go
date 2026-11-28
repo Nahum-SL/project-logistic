@@ -10,7 +10,7 @@ func setValidEnvironment(t *testing.T) {
 	t.Setenv("APP_ENV", "development")
 	t.Setenv("HTTP_PORT", "8080")
 	t.Setenv("DB_HOST", "mariadb")
-	t.Setenv("DB_PORT", "3306")
+	t.Setenv("DB_PORT", "3307")
 	t.Setenv("DB_NAME", "project_logistic")
 	t.Setenv("DB_USER", "project_logistic_app")
 	t.Setenv("DB_PASSWORD", "test-secret")
@@ -36,8 +36,8 @@ func TestLoadSuccess(t *testing.T) {
 		t.Errorf("DBHost = %q, want %q", cfg.DBHost, "mariadb")
 	}
 
-	if cfg.DBPort != 3306 {
-		t.Errorf("DBPort = %d, want 3306", cfg.DBPort)
+	if cfg.DBPort != 3307 {
+		t.Errorf("DBPort = %d, want 3307", cfg.DBPort)
 	}
 
 	if cfg.DBName != "project_logistic" {
@@ -73,8 +73,8 @@ func TestLoadDefaults(t *testing.T) {
 		t.Errorf("HTTPPort = %d, want 8080", cfg.HTTPPort)
 	}
 
-	if cfg.DBPort != 3306 {
-		t.Errorf("DBPort = %d, want 3306", cfg.DBPort)
+	if cfg.DBPort != 3307 {
+		t.Errorf("DBPort = %d, want 3307", cfg.DBPort)
 	}
 }
 

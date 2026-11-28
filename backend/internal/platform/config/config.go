@@ -35,7 +35,7 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	dbPort, err := loadPort("DB_PORT", "3306")
+	dbPort, err := loadPort("DB_PORT", "3307")
 	if err != nil {
 		return Config{}, err
 	}

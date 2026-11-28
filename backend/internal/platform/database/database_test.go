@@ -12,7 +12,7 @@ import (
 func TestBuildDriverConfig(t *testing.T) {
 	cfg := config.Config{
 		DBHost:     "mariadb",
-		DBPort:     3306,
+		DBPort:     3307,
 		DBName:     "project_logistic",
 		DBUser:     "project_logistic_app",
 		DBPassword: "test-secret",
@@ -36,8 +36,8 @@ func TestBuildDriverConfig(t *testing.T) {
 		t.Errorf("Net = %q, want tcp", driverConfig.Net)
 	}
 
-	if driverConfig.Addr != "mariadb:3306" {
-		t.Errorf("Addr = %q, want mariadb:3306", driverConfig.Addr)
+	if driverConfig.Addr != "mariadb:3307" {
+		t.Errorf("Addr = %q, want mariadb:3307", driverConfig.Addr)
 	}
 
 	if driverConfig.DBName != cfg.DBName {
@@ -64,7 +64,7 @@ func TestBuildDriverConfig(t *testing.T) {
 func TestBuildDriverConfigFormatsDSN(t *testing.T) {
 	cfg := config.Config{
 		DBHost:     "mariadb",
-		DBPort:     3306,
+		DBPort:     3307,
 		DBName:     "project_logistic",
 		DBUser:     "project_logistic_app",
 		DBPassword: "secret@with/special:characters",
@@ -87,7 +87,7 @@ func TestBuildDriverConfigFormatsDSN(t *testing.T) {
 		t.Errorf("DBName = %q, want %q", parsedConfig.DBName, cfg.DBName)
 	}
 
-	if parsedConfig.Addr != "mariadb:3306" {
-		t.Errorf("Addr = %q, want mariadb:3306", parsedConfig.Addr)
+	if parsedConfig.Addr != "mariadb:3307" {
+		t.Errorf("Addr = %q, want mariadb:3307", parsedConfig.Addr)
 	}
 }

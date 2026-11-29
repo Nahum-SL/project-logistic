@@ -13,15 +13,21 @@ import (
 // can build the parents they need without importing another business module.
 // Each returns the generated ID and fails the test on error.
 
+// SeedSupplier inserts a supplier and returns its ID.
+func SeedSupplier(t testing.TB, db *sql.DB) uint64 {
+	t.Helper()
+
+	return insertRow(t, db,
+		"INSERT INTO suppliers (legal_name) VALUES (?)", "Test supplier")
+}
+
 // SeedPurchase inserts a supplier and a purchase for it and returns the purchase ID.
 func SeedPurchase(t testing.TB, db *sql.DB) uint64 {
 	t.Helper()
 
-	supplierID := insertRow(t, db,
-		"INSERT INTO suppliers (legal_name) VALUES (?)", "Test supplier")
-
 	return insertRow(t, db,
-		"INSERT INTO purchases (supplier_id, currency_code) VALUES (?, 'USD')", supplierID)
+		"INSERT INTO purchases (supplier_id, currency_code) VALUES (?, 'USD')",
+		SeedSupplier(t, db))
 }
 
 // SeedPurchaseItem inserts an item with the given quantity and returns its ID.

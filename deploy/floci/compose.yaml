@@ -1,0 +1,45 @@
+# Local AWS emulator (Floci) used to rehearse the project-logistic deployment.
+#
+#   FLOCI_VERSION=<tag> DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d
+#
+# Floci mounts the Docker socket to create the RDS and ECS containers, which is
+# equivalent to root access on the host. Keep every published port on loopback
+# and never use this setup outside a development machine.
+name: floci
+
+services:
+  floci:
+    # Pin a released tag; do not use :latest so deployments are reproducible.
+    image: floci/floci:${FLOCI_VERSION:?set FLOCI_VERSION to a released tag}
+    container_name: floci
+    restart: unless-stopped
+    # Floci runs as an unprivileged user; give it the group that owns the socket.
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the group ID of /var/run/docker.sock}"
+    ports:
+      - "127.0.0.1:4566:4566"           # AWS API endpoint (also serves ECR)
+      - "127.0.0.1:7001-7099:7001-7099" # RDS proxy ports
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-data:/app/data
+    environment:
+      # Must match the service name so generated URLs resolve from other containers.
+      FLOCI_HOSTNAME: floci
+      # RDS and ECS containers must share this network with Floci.
+      FLOCI_SERVICES_DOCKER_NETWORK: floci-net
+      FLOCI_SERVICES_ECS_DOCKER_NETWORK: floci-net
+      # Same MariaDB series as the integration tests and Amazon RDS.
+      FLOCI_SERVICES_RDS_DEFAULT_MARIADB_IMAGE: mariadb:11.8
+      # Path-style URIs work with Docker's containerd image store.
+      FLOCI_SERVICES_ECR_URI_STYLE: path
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    networks:
+      - floci-net
+
+volumes:
+  floci-data:
+
+networks:
+  floci-net:
+    name: floci-net

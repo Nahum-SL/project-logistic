@@ -15,6 +15,7 @@ import (
 	"project-logistic/backend/internal/platform/config"
 	"project-logistic/backend/internal/platform/database"
 	"project-logistic/backend/internal/platform/httpserver"
+	"project-logistic/backend/internal/platform/objectstore"
 	"project-logistic/backend/internal/purchases"
 	"project-logistic/backend/internal/suppliers"
 	"project-logistic/backend/internal/vehicles"
@@ -70,8 +71,21 @@ func run(logger *slog.Logger) error {
 	vehicleHandler := vehicles.NewHTTPHandler(vehicleService, logger)
 
 	// Documents
+	documentOptions := []documents.Option{}
+
+	if cfg.Storage.Enabled() {
+		store, err := objectstore.New(ctx, cfg.Storage)
+		if err != nil {
+			return fmt.Errorf("initialize object storage: %w", err)
+		}
+
+		documentOptions = append(documentOptions, documents.WithObjectStore(store))
+	} else {
+		logger.Warn("object storage is not configured; document file endpoints are disabled")
+	}
+
 	documentRepository := documents.NewRepository(db)
-	documentService := documents.NewService(documentRepository)
+	documentService := documents.NewService(documentRepository, documentOptions...)
 	documentHandler := documents.NewHTTPHandler(documentService, logger)
 
 	handler := httpserver.NewHandler(

@@ -21,6 +21,8 @@ func NewHTTPHandler(service *Service, logger *slog.Logger) http.Handler {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/documents", handler.create)
+	mux.HandleFunc("POST /api/v1/documents/uploads", handler.requestUpload)
+	mux.HandleFunc("GET /api/v1/documents/{id}/download", handler.download)
 	mux.HandleFunc("GET /api/v1/documents", handler.list)
 	mux.HandleFunc("GET /api/v1/documents/{id}", handler.getByID)
 	mux.HandleFunc(
@@ -64,6 +66,12 @@ func (h *HTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, "purchase not found")
 		case errors.Is(err, ErrVehicleNotFound):
 			httpx.WriteError(w, http.StatusUnprocessableEntity, "vehicle not found")
+		case errors.Is(err, ErrFileNotUploaded):
+			httpx.WriteError(w, http.StatusUnprocessableEntity, messageFileNotUploaded)
+		case errors.Is(err, ErrFileMismatch):
+			httpx.WriteError(w, http.StatusUnprocessableEntity, messageFileMismatch)
+		case errors.Is(err, ErrStorageUnavailable):
+			httpx.WriteError(w, http.StatusServiceUnavailable, messageStorageUnavailable)
 		default:
 			h.internalError(w, "create document", err)
 		}

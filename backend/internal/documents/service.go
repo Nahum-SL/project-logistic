@@ -17,12 +17,18 @@ const (
 
 type Service struct {
 	repository DocumentRepository
+	objects    ObjectStore // nil when object storage is not configured
+	newKey     func() (string, error)
 }
 
-func NewService(repository DocumentRepository) *Service {
-	return &Service{
-		repository: repository,
+func NewService(repository DocumentRepository, options ...Option) *Service {
+	service := &Service{repository: repository}
+
+	for _, option := range options {
+		option(service)
 	}
+
+	return service
 }
 
 func (s *Service) Create(
@@ -117,6 +123,10 @@ func (s *Service) Create(
 		ChecksumSHA256:   checksum,
 		PurchaseIDs:      append([]uint64(nil), input.PurchaseIDs...),
 		VehicleIDs:       append([]uint64(nil), input.VehicleIDs...),
+	}
+
+	if err := s.verifyStoredFile(ctx, &document); err != nil {
+		return Document{}, err
 	}
 
 	return s.repository.Create(ctx, document)

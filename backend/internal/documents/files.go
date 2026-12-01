@@ -232,6 +232,10 @@ func (s *Service) verifyStoredFile(ctx context.Context, document *Document) erro
 	}
 
 	if contentType, err := normalizeMIMEType(&info.ContentType); err == nil && contentType != nil {
+		if _, allowed := allowedUploadMIMETypes[*contentType]; !allowed {
+			return ErrFileMismatch
+		}
+
 		if document.MIMEType != nil && *document.MIMEType != *contentType {
 			return ErrFileMismatch
 		}

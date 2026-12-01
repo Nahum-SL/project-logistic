@@ -1,6 +1,7 @@
 # Environment variables and secrets
 .env
 .env.*
+floci-rds.env
 !.env.example
 
 .vscode

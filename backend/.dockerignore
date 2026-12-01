@@ -3,6 +3,7 @@
 
 .env
 .env.*
+floci-rds.env
 **/.env
 **/.env.*
 

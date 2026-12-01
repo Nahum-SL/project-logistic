@@ -11,6 +11,7 @@ var (
 	ErrPurchaseNotFound = errors.New("purchase not found")
 	ErrVehicleNotFound  = errors.New("vehicle not found")
 	ErrValidation       = errors.New("document validation failed")
+	ErrStorageKeyInUse  = errors.New("storage key is already linked to a document")
 )
 
 type Document struct {

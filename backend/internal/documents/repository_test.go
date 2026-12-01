@@ -763,3 +763,22 @@ func TestPlaceholderList(t *testing.T) {
 		}
 	}
 }
+
+func TestRepositoryCreateDuplicateStorageKey(t *testing.T) {
+	repository, mock := newDocumentRepositoryTest(t)
+
+	mock.ExpectBegin()
+	mock.ExpectExec(insertDocumentSQL).
+		WillReturnError(&mysql.MySQLError{
+			Number:  1062,
+			Message: "Duplicate entry 'documents/x' for key 'uq_documents_storage_key'",
+		})
+	mock.ExpectRollback()
+
+	_, err := repository.Create(context.Background(), Document{
+		DocumentType: "Invoice", Title: "t", StorageKey: filesString(filesTestKey),
+	})
+	if !errors.Is(err, ErrStorageKeyInUse) {
+		t.Fatalf("error = %v, want ErrStorageKeyInUse", err)
+	}
+}

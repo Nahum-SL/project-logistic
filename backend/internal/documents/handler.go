@@ -72,6 +72,8 @@ func (h *HTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, messageFileMismatch)
 		case errors.Is(err, ErrStorageUnavailable):
 			httpx.WriteError(w, http.StatusServiceUnavailable, messageStorageUnavailable)
+		case errors.Is(err, ErrStorageKeyInUse):
+			httpx.WriteError(w, http.StatusConflict, "storage key is already linked to a document")
 		default:
 			h.internalError(w, "create document", err)
 		}

@@ -14,6 +14,7 @@ const (
 	// mysqlErrNoReferencedRow is raised when an INSERT violates a foreign key
 	// because the referenced parent row does not exist.
 	mysqlErrNoReferencedRow = 1452
+	mysqlErrDuplicateEntry  = 1062
 
 	createDocumentQuery = `
 		INSERT INTO documents (
@@ -188,7 +189,15 @@ func (r *Repository) Create(
 		document.StorageKey,
 		document.ChecksumSHA256,
 	)
+
 	if err != nil {
+		var mysqlErr *mysql.MySQLError
+		if errors.As(err, &mysqlErr) &&
+			mysqlErr.Number == mysqlErrDuplicateEntry &&
+			strings.Contains(mysqlErr.Message, "uq_documents_storage_key") {
+			return Document{}, fmt.Errorf("%w: %w", ErrStorageKeyInUse, err)
+		}
+
 		return Document{}, fmt.Errorf("insert document: %w", err)
 	}
 

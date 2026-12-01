@@ -249,6 +249,12 @@ func TestHandlerCreateDomainErrors(t *testing.T) {
 		wantMessage string
 	}{
 		{
+			name:        "storage key in use",
+			err:         ErrStorageKeyInUse,
+			wantStatus:  http.StatusConflict,
+			wantMessage: "storage key is already linked to a document",
+		},
+		{
 			name:        "purchase not found",
 			err:         ErrPurchaseNotFound,
 			wantStatus:  http.StatusUnprocessableEntity,

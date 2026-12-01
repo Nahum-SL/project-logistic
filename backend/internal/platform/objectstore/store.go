@@ -50,7 +50,8 @@ type UploadParams struct {
 // ObjectInfo is what Stat reports about a stored object.
 type ObjectInfo struct {
 	SizeBytes int64
-
+	// ContentType is the media type stored with the object; empty when unknown.
+	ContentType string
 	// ChecksumSHA256Hex is empty when S3 holds no SHA-256 for the object.
 	ChecksumSHA256Hex string
 }
@@ -158,7 +159,10 @@ func (s *Store) Stat(ctx context.Context, key string) (ObjectInfo, error) {
 		return ObjectInfo{}, fmt.Errorf("head object: %w", err)
 	}
 
-	info := ObjectInfo{SizeBytes: aws.ToInt64(output.ContentLength)}
+	info := ObjectInfo{
+		SizeBytes:   aws.ToInt64(output.ContentLength),
+		ContentType: aws.ToString(output.ContentType),
+	}
 
 	if output.ChecksumSHA256 != nil {
 		checksum, err := base64ToHex(*output.ChecksumSHA256)

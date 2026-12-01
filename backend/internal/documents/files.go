@@ -231,6 +231,15 @@ func (s *Service) verifyStoredFile(ctx context.Context, document *Document) erro
 		}
 	}
 
+	if contentType, err := normalizeMIMEType(&info.ContentType); err == nil && contentType != nil {
+		if document.MIMEType != nil && *document.MIMEType != *contentType {
+			return ErrFileMismatch
+		}
+
+		if document.MIMEType == nil {
+			document.MIMEType = contentType
+		}
+	}
 	return nil
 }
 

@@ -84,3 +84,23 @@ jobs:
 
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  shell:
+    name: Lint shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The workflow default is backend/; the scripts live elsewhere.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check
+        run: |
+          for script in deploy/ecs/*.sh deploy/floci/*.sh scripts/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: ShellCheck
+        run: shellcheck deploy/ecs/*.sh deploy/floci/*.sh scripts/*.sh

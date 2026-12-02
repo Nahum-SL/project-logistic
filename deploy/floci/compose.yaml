@@ -31,6 +31,9 @@ services:
       # Same MariaDB series as the integration tests and Amazon RDS.
       FLOCI_SERVICES_RDS_DEFAULT_MARIADB_IMAGE: mariadb:11.8
       # Path-style URIs work with Docker's containerd image store.
+            # Vend task-role credentials to ECS containers (as real ECS does), so the
+      # app uses the AWS SDK default chain instead of static keys.
+      FLOCI_SERVICES_ECS_TASK_ROLE_CREDENTIALS_ENABLED: "true"
       FLOCI_SERVICES_ECR_URI_STYLE: path
       FLOCI_STORAGE_MODE: persistent
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data

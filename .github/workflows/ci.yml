@@ -104,3 +104,56 @@ jobs:
 
       - name: ShellCheck
         run: shellcheck deploy/ecs/*.sh deploy/floci/*.sh scripts/*.sh
+
+  docker:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The workflow default is backend/; the build context is passed explicitly.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --pull -t project-logistic-api:ci backend
+
+  migrations:
+    name: Migrations round-trip (MariaDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+          MARIADB_DATABASE: project_logistic
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DATABASE_URL: mysql://root:ci-only@tcp(127.0.0.1:3306)/project_logistic
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Install golang-migrate
+        run: go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@v4.19.1
+
+      - name: Up
+        run: migrate -path migrations -database "$DATABASE_URL" up
+
+      - name: Down (every migration)
+        run: migrate -path migrations -database "$DATABASE_URL" down -all
+
+      - name: Up again
+        run: migrate -path migrations -database "$DATABASE_URL" up

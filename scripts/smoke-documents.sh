@@ -133,8 +133,6 @@ put_file() {
         fi
 }
 
-CHECKSUM_UPPER="$(printf 'A%.0s' $(seq 1 64))"
-CHECKSUM_LOWER="$(printf 'a%.0s' $(seq 1 64))"
 
 # ---------------------------------------------------------------------------
 section "Readiness"
@@ -462,7 +460,6 @@ expect_status "upload request above the size limit" 400
 FILE3="$WORK_DIR/third.pdf"; new_pdf "$FILE3"
 FILE3_BAD="$WORK_DIR/third.bad"; head -c "$(stat -c %s "$FILE3")" /dev/urandom >"$FILE3_BAD"
 request_upload "$FILE3"
-KEY3="$(jq -r '.storage_key' <<<"$BODY")"
 put_file "$FILE3_BAD"
 if [[ "$UPLOAD_STATUS" == 2* ]]; then
         bad "storage accepted different content for a signed checksum (HTTP $UPLOAD_STATUS)"
@@ -580,7 +577,6 @@ expect_status "upload request above the size limit" 400
 FILE3="$WORK_DIR/third.pdf"; new_pdf "$FILE3"
 FILE3_BAD="$WORK_DIR/third.bad"; head -c "$(stat -c %s "$FILE3")" /dev/urandom >"$FILE3_BAD"
 request_upload "$FILE3"
-KEY3="$(jq -r '.storage_key' <<<"$BODY")"
 put_file "$FILE3_BAD"
 if [[ "$UPLOAD_STATUS" == 2* ]]; then
         bad "storage accepted different content for a signed checksum (HTTP $UPLOAD_STATUS)"

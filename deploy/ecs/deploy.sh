@@ -24,8 +24,7 @@ for tool in docker aws jq git curl; do
 done
 
 aws sts get-caller-identity >/dev/null 2>&1 ||
-  die 'AWS CLI cannot reach the emulator; run: eval "$(floci env --host localhost)"'
-
+  die "AWS CLI cannot reach the emulator; run: eval \"\$(floci env --host localhost)\""
 # ---------------------------------------------------------------------------
 log "Checking the working tree"
 

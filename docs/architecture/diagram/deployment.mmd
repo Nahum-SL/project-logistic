@@ -1,1 +1,40 @@
-d
+dflowchart TB
+    subgraph WS["Developer workstation: WSL2 + Docker Engine"]
+        dev["Developer<br/>git, docker, deploy/ecs/deploy.sh"]
+
+        subgraph LOCAL["Local environment: compose.yaml (network yonda-net)"]
+            apiLocal["API container<br/>project-logistic-api"]
+            dbLocal[("MariaDB 11.8<br/>project-logistic-db<br/>managed outside this repo")]
+        end
+
+        subgraph FLOCI["Floci environment: deploy/floci (network floci-net)"]
+            floci["Floci 2.5.0 - AWS API 127.0.0.1:4566<br/>ECS, IAM, Secrets Manager,<br/>CloudWatch Logs, S3, ECR API"]
+            ecr["ECR registry<br/>repo project-logistic-api<br/>immutable tags"]
+            task["ECS task: API container<br/>awsvpc, 256 CPU, 512 MiB<br/>read-only root filesystem"]
+            rds[("RDS MariaDB 11.8<br/>proxy port 7001")]
+        end
+    end
+
+    subgraph GH["GitHub"]
+        repo["Repository main<br/>ruleset: pull request + status checks"]
+        ci["GitHub Actions CI<br/>unit, integration, vulncheck,<br/>shell, docker, migrations"]
+    end
+
+    subgraph AWS["AWS account (Planned: nothing deployed)"]
+        awsPlanned["ECS, RDS, S3, ECR<br/>not provisioned"]
+    end
+
+    dev -->|"git push, pull request"| repo
+    repo --> ci
+    dev -->|"register task definition, update service"| floci
+    dev -->|"docker push, tag = git hash"| ecr
+    floci -->|"runs"| task
+    task -->|"pull image (execution role)"| ecr
+    task -->|"SQL over floci:7001"| rds
+    task -->|"S3 and secrets (task and execution roles)"| floci
+    apiLocal -->|"SQL"| dbLocal
+    apiLocal -->|"S3 over floci-net"| floci
+
+    classDef planned stroke-dasharray: 5 5,color:#666
+    class awsPlanned planned
+    style AWS stroke-dasharray: 5 5

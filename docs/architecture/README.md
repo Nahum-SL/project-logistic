@@ -217,7 +217,7 @@ Avoid duplicating operational instructions in architecture documents. Reference 
 
 ## Diagram Conventions
 
-Mermaid diagrams should follow these conventions:
+### Mermaid diagrams should follow these conventions:
 
 - Use descriptive node names.
 - Group related components using `subgraph`.
@@ -231,6 +231,16 @@ Mermaid diagrams should follow these conventions:
 Use consistent terminology across diagrams and Markdown documents.
 
 For example, use `Object Store`, `Documents Service`, `Amazon S3`, `MariaDB`, `ECS Task`, and `IAM Role` consistently rather than introducing multiple names for the same component.
+
+### draw.io Diagrams (`.drawio.svg`)
+
+Network topology and infrastructure layout diagrams may be drawn in draw.io when Mermaid cannot express them clearly (nested VPC/subnet boundaries, AWS icons).
+
+- Save them in `diagram/` as `<name>.drawio.svg` (SVG with the diagram embedded) so a single file is both the editable source and the rendered image.
+- Reference them from the Markdown document with a relative image link.
+- Review a change by looking at the rendered image; the XML diff is not readable.
+- The same rules apply as for Mermaid: one concern per diagram, consistent component names, and planned components visibly distinct from implemented ones (dashed outline).
+- Flows, sequences and module dependencies stay in Mermaid.
 
 ## Quality Checklist
 

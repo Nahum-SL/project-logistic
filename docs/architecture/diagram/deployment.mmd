@@ -1,4 +1,23 @@
-dflowchart TB
+---
+config:
+  theme: base
+  themeVariables:
+    darkMode: true
+    background: "#080B16"
+    primaryColor: "#111B35"
+    primaryTextColor: "#E6F1FF"
+    primaryBorderColor: "#00E5FF"
+    lineColor: "#A855F7"
+    secondaryColor: "#17112D"
+    secondaryTextColor: "#E6F1FF"
+    secondaryBorderColor: "#A855F7"
+    tertiaryColor: "#102A25"
+    tertiaryTextColor: "#B6FFF0"
+    tertiaryBorderColor: "#00FFA3"
+    fontFamily: "Inter, sans-serif"
+
+---
+flowchart TB
     subgraph WS["Developer workstation: WSL2 + Docker Engine"]
         dev["Developer<br/>git, docker, deploy/ecs/deploy.sh"]
 

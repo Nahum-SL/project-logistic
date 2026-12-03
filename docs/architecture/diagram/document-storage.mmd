@@ -1,57 +1,131 @@
+
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "darkMode": true,
+    "background": "#080B16",
+    "primaryColor": "#111B35",
+    "primaryTextColor": "#E6F1FF",
+    "primaryBorderColor": "#00E5FF",
+    "secondaryColor": "#17112D",
+    "secondaryTextColor": "#E6F1FF",
+    "secondaryBorderColor": "#A855F7",
+    "tertiaryColor": "#102A25",
+    "tertiaryTextColor": "#B6FFF0",
+    "tertiaryBorderColor": "#00FFA3",
+    "lineColor": "#64748B",
+    "textColor": "#E6F1FF",
+    "actorBkg": "#111B35",
+    "actorBorder": "#00E5FF",
+    "actorTextColor": "#E6F1FF",
+    "actorLineColor": "#475569",
+    "signalColor": "#00E5FF",
+    "signalTextColor": "#E6F1FF",
+    "labelBoxBkgColor": "#17112D",
+    "labelBoxBorderColor": "#A855F7",
+    "labelTextColor": "#E6F1FF",
+    "loopTextColor": "#E6F1FF",
+    "noteBkgColor": "#17243D",
+    "noteBorderColor": "#00E5FF",
+    "noteTextColor": "#E6F1FF",
+    "activationBkgColor": "#16304A",
+    "activationBorderColor": "#00E5FF",
+    "sequenceNumberColor": "#080B16",
+    "fontFamily": "Inter, sans-serif",
+    "fontSize": "13px"
+  },
+  "sequence": {
+    "actorMargin": 60,
+    "messageMargin": 35,
+    "noteMargin": 18,
+    "mirrorActors": false,
+    "useMaxWidth": true
+  }
+}}%%
+
 sequenceDiagram
     autonumber
+
     actor Client
     participant Docs as Documents Service
     participant OS as Object Store
     participant S3 as Amazon S3
     participant DB as MariaDB
 
-    rect rgb(238, 242, 247)
-    Note over Client,S3: 1. Upload ticket (no file bytes reach the API)
-    Client->>Docs: POST /documents/uploads (mime_type, size, sha256)
-    Docs->>Docs: Validate allowed type, size limit and checksum
-    Docs->>Docs: Generate key documents/uuid-v4
-    Docs->>OS: PresignUpload(key, type, size, sha256)
-    OS-->>Docs: Signed PUT URL and headers (signed locally, no S3 call)
-    Docs-->>Client: 201 storage_key, upload_url, headers, expires_at
+    rect rgba(0, 229, 255, 0.06)
+        Note over Client,S3: PHASE 01 - UPLOAD TICKET
+
+        Client->>+Docs: POST /documents/uploads (mime_type, size, sha256)
+        Docs->>Docs: Validate allowed type, size limit and checksum
+        Docs->>Docs: Generate key documents/uuid-v4
+
+        Docs->>OS: PresignUpload(key, type, size, sha256)
+        Note right of OS: Signed locally<br/>No S3 API call
+
+        OS-->>Docs: Signed PUT URL and headers
+        Docs-->>-Client: 201 Created - storage_key, upload_url, headers, expires_at
     end
 
-    rect rgb(240, 247, 238)
-    Note over Client,S3: 2. Direct upload
-    Client->>S3: PUT upload_url (signed content-type, length and sha256)
-    S3-->>Client: 200, or 400 BadDigest when the bytes differ
+    rect rgba(0, 255, 163, 0.06)
+        Note over Client,S3: PHASE 02 - DIRECT UPLOAD
+
+        Client->>S3: PUT upload_url (signed content-type, length, sha256)
+        S3-->>Client: 200 OK
+
+        Note over Client,S3: S3 validates the signed checksum<br/>400 BadDigest when bytes differ
     end
 
-    rect rgb(250, 245, 232)
-    Note over Client,DB: 3. Register the document
-    Client->>Docs: POST /documents (storage_key, metadata, purchase and vehicle ids)
-    Docs->>Docs: Check the key matches the issued format
-    Docs->>OS: Stat(key)
-    OS->>S3: HeadObject
-    S3-->>OS: size, sha256, content type, or not found
-    alt object missing
-        Docs-->>Client: 422 file has not been uploaded
-    else stored object differs from declared metadata
-        Docs-->>Client: 422 uploaded file does not match
-    else verified
-        Docs->>DB: INSERT document and links in one transaction
-        alt storage_key already linked
-            DB-->>Docs: duplicate entry on uq_documents_storage_key
-            Docs-->>Client: 409 storage key already linked
-        else inserted
-            DB-->>Docs: committed
-            Docs-->>Client: 201 document
+    rect rgba(168, 85, 247, 0.07)
+        Note over Client,DB: PHASE 03 - DOCUMENT REGISTRATION
+
+        Client->>+Docs: POST /documents (storage_key, metadata, purchase_id, vehicle_id)
+
+        Docs->>Docs: Validate issued storage key format
+        Docs->>OS: Stat(key)
+        OS->>S3: HeadObject
+        S3-->>OS: size, sha256, content-type or NotFound
+        OS-->>Docs: Object metadata
+
+        alt Object does not exist
+            Docs-->>Client: 422 Unprocessable Entity - File has not been uploaded
+
+        else Object metadata mismatch
+            Docs-->>Client: 422 Unprocessable Entity - Uploaded file does not match
+
+        else Object verified
+            Docs->>+DB: BEGIN TRANSACTION
+            Docs->>DB: INSERT document and links
+
+            alt storage_key already linked
+                DB-->>Docs: Duplicate uq_documents_storage_key
+                Docs->>DB: ROLLBACK
+                Docs-->>Client: 409 Conflict - Storage key already linked
+
+            else Document inserted
+                DB-->>DB: COMMIT
+                DB-->>Docs: Transaction committed
+                Docs-->>Client: 201 Created - Document resource
+            end
+
+            deactivate DB
         end
-    end
+
+        deactivate Docs
     end
 
-    rect rgb(247, 238, 242)
-    Note over Client,S3: 4. Download
-    Client->>Docs: GET /documents/id/download
-    Docs->>DB: SELECT document
-    Docs->>OS: PresignDownload(key, original_filename)
-    OS-->>Docs: Signed GET URL (attachment disposition)
-    Docs-->>Client: 200 download_url, expires_at (Cache-Control no-store)
-    Client->>S3: GET download_url
-    S3-->>Client: file bytes as attachment
+    rect rgba(0, 255, 163, 0.045)
+        Note over Client,S3: PHASE 04 - DOWNLOAD
+
+        Client->>+Docs: GET /documents/{id}/download
+        Docs->>DB: SELECT document
+        DB-->>Docs: Document metadata
+
+        Docs->>OS: PresignDownload(key, original_filename)
+        OS-->>Docs: Signed GET URL (attachment disposition)
+
+        Docs-->>-Client: 200 OK - download_url, expires_at
+        Note right of Client: Cache-Control: no-store
+
+        Client->>S3: GET download_url
+        S3-->>Client: File bytes (Content-Disposition: attachment)
     end

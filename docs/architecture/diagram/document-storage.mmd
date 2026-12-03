@@ -1,0 +1,57 @@
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Docs as Documents Service
+    participant OS as Object Store
+    participant S3 as Amazon S3
+    participant DB as MariaDB
+
+    rect rgb(238, 242, 247)
+    Note over Client,S3: 1. Upload ticket (no file bytes reach the API)
+    Client->>Docs: POST /documents/uploads (mime_type, size, sha256)
+    Docs->>Docs: Validate allowed type, size limit and checksum
+    Docs->>Docs: Generate key documents/uuid-v4
+    Docs->>OS: PresignUpload(key, type, size, sha256)
+    OS-->>Docs: Signed PUT URL and headers (signed locally, no S3 call)
+    Docs-->>Client: 201 storage_key, upload_url, headers, expires_at
+    end
+
+    rect rgb(240, 247, 238)
+    Note over Client,S3: 2. Direct upload
+    Client->>S3: PUT upload_url (signed content-type, length and sha256)
+    S3-->>Client: 200, or 400 BadDigest when the bytes differ
+    end
+
+    rect rgb(250, 245, 232)
+    Note over Client,DB: 3. Register the document
+    Client->>Docs: POST /documents (storage_key, metadata, purchase and vehicle ids)
+    Docs->>Docs: Check the key matches the issued format
+    Docs->>OS: Stat(key)
+    OS->>S3: HeadObject
+    S3-->>OS: size, sha256, content type, or not found
+    alt object missing
+        Docs-->>Client: 422 file has not been uploaded
+    else stored object differs from declared metadata
+        Docs-->>Client: 422 uploaded file does not match
+    else verified
+        Docs->>DB: INSERT document and links in one transaction
+        alt storage_key already linked
+            DB-->>Docs: duplicate entry on uq_documents_storage_key
+            Docs-->>Client: 409 storage key already linked
+        else inserted
+            DB-->>Docs: committed
+            Docs-->>Client: 201 document
+        end
+    end
+    end
+
+    rect rgb(247, 238, 242)
+    Note over Client,S3: 4. Download
+    Client->>Docs: GET /documents/id/download
+    Docs->>DB: SELECT document
+    Docs->>OS: PresignDownload(key, original_filename)
+    OS-->>Docs: Signed GET URL (attachment disposition)
+    Docs-->>Client: 200 download_url, expires_at (Cache-Control no-store)
+    Client->>S3: GET download_url
+    S3-->>Client: file bytes as attachment
+    end

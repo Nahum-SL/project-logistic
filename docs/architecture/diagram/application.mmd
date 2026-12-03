@@ -1,0 +1,83 @@
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "darkMode": true,
+    "background": "#080B16",
+    "primaryColor": "#111B35",
+    "primaryTextColor": "#E6F1FF",
+    "primaryBorderColor": "#00E5FF",
+    "secondaryColor": "#17112D",
+    "secondaryTextColor": "#E6F1FF",
+    "secondaryBorderColor": "#A855F7",
+    "tertiaryColor": "#102A25",
+    "tertiaryTextColor": "#B6FFF0",
+    "tertiaryBorderColor": "#00FFA3",
+    "lineColor": "#64748B",
+    "textColor": "#E6F1FF",
+    "actorBkg": "#111B35",
+    "actorBorder": "#00E5FF",
+    "actorTextColor": "#E6F1FF",
+    "actorLineColor": "#475569",
+    "signalColor": "#00E5FF",
+    "signalTextColor": "#E6F1FF",
+    "labelBoxBkgColor": "#17112D",
+    "labelBoxBorderColor": "#A855F7",
+    "labelTextColor": "#E6F1FF",
+    "loopTextColor": "#E6F1FF",
+    "noteBkgColor": "#17243D",
+    "noteBorderColor": "#00E5FF",
+    "noteTextColor": "#E6F1FF",
+    "activationBkgColor": "#16304A",
+    "activationBorderColor": "#00E5FF",
+    "sequenceNumberColor": "#080B16",
+    "fontFamily": "Inter, sans-serif",
+    "fontSize": "13px"
+  },
+  "sequence": {
+    "actorMargin": 60,
+    "messageMargin": 35,
+    "noteMargin": 18,
+    "mirrorActors": false,
+    "useMaxWidth": true
+  }
+}}%%
+
+flowchart TB
+    main["cmd/api<br/>composition root:<br/>builds and wires everything"]
+
+    subgraph MODULES["Business modules: internal/..."]
+        suppliers["suppliers"]
+        purchases["purchases"]
+        vehicles["vehicles"]
+        documents["documents"]
+    end
+
+    subgraph PLATFORM["Platform: internal/platform/..."]
+        httpserver["httpserver<br/>routes, health, timeouts"]
+        httpx["httpx<br/>JSON and error helpers"]
+        config["config<br/>environment settings"]
+        database["database<br/>connection pool"]
+        objectstore["objectstore<br/>S3 presigning and metadata"]
+    end
+
+    mariadb[("MariaDB")]
+    s3["Amazon S3"]
+
+    main -->|"constructs and injects"| MODULES
+    main --> httpserver
+    main --> database
+    main --> config
+    main --> objectstore
+
+    suppliers --> httpx
+    purchases --> httpx
+    vehicles --> httpx
+    documents --> httpx
+    documents -->|"ObjectStore interface"| objectstore
+
+    database --> config
+    objectstore --> config
+
+    MODULES -->|"SQL through database/sql"| mariadb
+    database -->|"opens the pool"| mariadb
+    objectstore -->|"AWS SDK for Go v2"| s3

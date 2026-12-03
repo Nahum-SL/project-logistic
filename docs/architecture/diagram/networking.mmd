@@ -1,0 +1,32 @@
+flowchart TB
+    host["Host loopback 127.0.0.1<br/>8080 API, 4566 Floci AWS API,<br/>7001-7099 RDS proxy ports"]
+
+    subgraph YONDA["Docker network: yonda-net (external, shared)"]
+        apiLocal["API container<br/>project-logistic-api"]
+        dbLocal[("MariaDB 11.8<br/>project-logistic-db:3306")]
+    end
+
+    subgraph FLOCINET["Docker network: floci-net (name floci resolves here)"]
+        floci["Floci<br/>hostname floci, port 4566"]
+        rdsProxy["RDS proxy port 7001<br/>(inside Floci)"]
+        rds[("RDS MariaDB 11.8<br/>container")]
+        ecr["ECR registry"]
+        credProxy["Task-role credentials proxy"]
+        task["ECS task: API container"]
+    end
+
+    subgraph VPCNET["Per-VPC Docker network 172.31.0.0/16"]
+        taskVpc["ECS task: second network interface"]
+    end
+
+    host -->|"published port"| apiLocal
+    host -->|"published port"| floci
+    host -->|"published ports"| rdsProxy
+    apiLocal -->|"SQL, name project-logistic-db"| dbLocal
+    apiLocal -->|"S3, http://floci:4566 (also attached to floci-net)"| floci
+    task -->|"SQL, floci:7001"| rdsProxy
+    rdsProxy -->|"forwards"| rds
+    task -->|"S3 and Secrets Manager, http://floci:4566"| floci
+    task -->|"credentials endpoint"| credProxy
+    task -->|"image pull"| ecr
+    task --- taskVpc

@@ -12,6 +12,12 @@ Each row was observed, not assumed. Validate the "AWS" column again before produ
 | ECS `healthStatus` | HEALTHY/UNHEALTHY | UNKNOWN | `deploy.sh` checks `/health/ready` itself |
 | ECS service deployment state | Reliable `deployments` | Not relied upon | `deploy.sh` compares running tasks with the new task definition |
 | IAM simulator | Available | Available (`simulate-principal-policy`) | Used for the S3 task-role policy |
+| Security group enforcement | Always on | Off by default; `FLOCI_NETWORK_SECURITY_GROUP_ENFORCEMENT_ENABLED=true` filters awsvpc tasks with nftables (`inet floci_sg`) | Must be enabled to rehearse the network design |
+| Default security group | Allows traffic between its members | No ingress rules at all | A task with the default group is unreachable when enforcement is on |
+| Task address with enforcement on | ENI address inside the VPC | The task shares the namespace of a `floci-aws-sg-<id>` container; reachable at that container's `floci-net` address, not at the ENI address (`172.31.x`) | `deploy.sh` must resolve the task differently |
+| Security group source = another group | Evaluated by group membership | Evaluated: Floci maps members to task addresses and writes accept/drop rules (nftables). Verified 2026-12-05 for peers that existed when the app task started | Group-to-group rules can be rehearsed between tasks |
+| ALB security groups | Evaluated | Stored only; the proxy and health checker ignore them | The ALB-to-app rule cannot be validated end to end; the app sees Floci's address as the source |
+| ALB listener ports | 80 / 443 on the ALB | Bound on the Floci host; must be published in `deploy/floci/compose.yaml` | A non-privileged port is used locally |
 
 Not tested yet: signed Content-Length, `If-None-Match` on PUT, bucket policy, security groups, SSE.
 
@@ -55,3 +61,8 @@ aws iam simulate-principal-policy \
   returns 404 regardless, so a missing ListBucket permission is invisible locally.
 
 ---
+
+Verificacion de :
+```bash
+docs/infraestructure/experiments/references-beetwen-groups.md
+```

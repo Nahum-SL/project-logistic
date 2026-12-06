@@ -34,3 +34,34 @@ Espero que el primero devuelva hola y el segundo falle, porque localhost dentro 
 
 Pega las salidas, y dime si el diseño de *claves* generadas por el *servidor* y *subida directa* te parece bien. Si prefieres que la *API* reciba el *archivo* y lo *guarde* ella misma 
 (más *simple* para el *cliente*, **pero consume el ancho de banda y la memoria de la API**), lo diseñamos así.
+
+====================================
+## Estado actual
+====================================
+```bash
+# project-logistic
+eval "$(floci env --host localhost)"
+```
+
+====================================
+# CI - Procedimiento para cada PR
+====================================
+```bash
+git switch -c ci/docker-build
+# editar .github/workflows/ci.yml
+git add .github/workflows/ci.yml
+git commit -m 'ci: verify that the Docker image builds'
+git push -u origin HEAD
+gh pr create --fill && gh pr checks --watch
+gh pr merge --squash --delete-branch
+```
+Con --squash, el título del PR se convierte en el mensaje del commit en main. Escríbelo con tu convención (fix(scripts): ...), porque ese es el que queda en el historial.
+
+```
+
+================================
+## docs/architecture - Diagrams
+================================
+Formato	Úsalo para	Por qué
+Mermaid (.mmd)	Secuencias, flujos, dependencias entre módulos	Es texto: los diffs se leen en un PR y los puedo generar y validar yo
+draw.io (.drawio.svg)	Topología: VPC, subnets, security groups, ALB, iconos de AWS	Mermaid no sabe dibujar anidamiento de red con claridad; draw.io tiene librerías de iconos AWS

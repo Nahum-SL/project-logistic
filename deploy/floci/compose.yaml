@@ -19,6 +19,7 @@ services:
     ports:
       - "127.0.0.1:4566:4566"           # AWS API endpoint (also serves ECR)
       - "127.0.0.1:7001-7099:7001-7099" # RDS proxy ports
+      - "127.0.0.1:8088:8088"           # ALB listener for the API (local port; AWS uses 80/443)
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - floci-data:/app/data
@@ -31,9 +32,12 @@ services:
       # Same MariaDB series as the integration tests and Amazon RDS.
       FLOCI_SERVICES_RDS_DEFAULT_MARIADB_IMAGE: mariadb:11.8
       # Path-style URIs work with Docker's containerd image store.
-            # Vend task-role credentials to ECS containers (as real ECS does), so the
+      # Vend task-role credentials to ECS containers (as real ECS does), so the
       # app uses the AWS SDK default chain instead of static keys.
       FLOCI_SERVICES_ECS_TASK_ROLE_CREDENTIALS_ENABLED: "true"
+      # Filter the traffic of awsvpc tasks against their security groups.
+      # Off by default: without it a security group has no effect.
+      FLOCI_NETWORK_SECURITY_GROUP_ENFORCEMENT_ENABLED: "true"
       FLOCI_SERVICES_ECR_URI_STYLE: path
       FLOCI_STORAGE_MODE: persistent
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data

@@ -63,9 +63,11 @@ Everything published on the host is bound to `127.0.0.1`: the local API (`8080`)
 | Published ports bound to loopback only | Implemented, Verified (Local, Floci) |
 | Database reachable only through Docker networks and loopback ports | Implemented, Verified (Local, Floci) |
 | Application database account separate from migrator and master accounts | Implemented, Verified (Local, Floci) |
-| Security groups on the emulated task and database | **Not verified.** It is unknown whether Floci enforces them; do not treat any Floci result as evidence |
+| Security group ingress filtering on awsvpc tasks, by CIDR and by source group | Implemented in Floci (opt-in). Verified (Floci, 2026-12-05). Egress and arrival order not verified. **Not verified on AWS** |
 | TLS between the application and the database | Not implemented |
 | TLS on any HTTP path | Not implemented (HTTP everywhere) |
+
+
 
 ## Quirks already observed
 

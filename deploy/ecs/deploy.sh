@@ -109,16 +109,38 @@ fi
 echo "task: $task_arn"
 
 # ---------------------------------------------------------------------------
-log "Verifying the new task"
+log "Verifying through the load balancer"
 
-task_id="${task_arn##*/}"
-container="floci-aws-ecs-${task_id}-api"
-ip="$(docker inspect -f '{{(index .NetworkSettings.Networks "floci-net").IPAddress}}' \
-  "$container" 2>/dev/null)" || die "cannot find container $container on floci-net"
-base_url="http://${ip}:8080"
+# Tasks are no longer reached by container address: the security group only
+# admits the load balancer. Traffic goes through the listener, like a client's.
+listener_port="${LISTENER_PORT:-8088}"
+base_url="http://127.0.0.1:${listener_port}"
+
+tg_arn="$(aws elbv2 describe-target-groups --names pl-api-tg \
+  --query 'TargetGroups[0].TargetGroupArn' --output text)" ||
+  die "target group pl-api-tg not found; run deploy/ecs/bootstrap-network.sh"
+
+# The emulated ALB forwards to every target when none is healthy, so a 200
+# through the listener proves nothing. Require explicit "healthy" targets first.
+healthy=0
+deadline=$((SECONDS + 90))
+while ((SECONDS < deadline)); do
+  healthy="$(aws elbv2 describe-target-health --target-group-arn "$tg_arn" \
+    --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy'])" --output text)"
+  ((healthy >= desired)) && break
+  sleep 3
+done
+
+if ((healthy < desired)); then
+  aws elbv2 describe-target-health --target-group-arn "$tg_arn" >&2 || true
+  aws logs tail /ecs/project-logistic-api --since 5m >&2 || true
+  rollback_hint
+  die "fewer than $desired healthy targets after the rollout"
+fi
+echo "healthy targets: $healthy"
 
 ready=0
-deadline=$((SECONDS + 60))
+deadline=$((SECONDS + 30))
 while ((SECONDS < deadline)); do
   if [[ "$(curl -s -o /dev/null -w '%{http_code}' "$base_url/health/ready")" == "200" ]]; then
     ready=1
@@ -130,7 +152,7 @@ done
 if ((ready == 0)); then
   aws logs tail /ecs/project-logistic-api --since 5m >&2 || true
   rollback_hint
-  die "the new task did not become ready at $base_url/health/ready"
+  die "$base_url/health/ready did not return 200 through the load balancer"
 fi
 echo "ready: $base_url"
 

@@ -15,9 +15,13 @@ Each row was observed, not assumed. Validate the "AWS" column again before produ
 | Security group enforcement | Always on | Off by default; `FLOCI_NETWORK_SECURITY_GROUP_ENFORCEMENT_ENABLED=true` filters awsvpc tasks with nftables (`inet floci_sg`) | Must be enabled to rehearse the network design |
 | Default security group | Allows traffic between its members | No ingress rules at all | A task with the default group is unreachable when enforcement is on |
 | Task address with enforcement on | ENI address inside the VPC | The task shares the namespace of a `floci-aws-sg-<id>` container; reachable at that container's `floci-net` address, not at the ENI address (`172.31.x`) | `deploy.sh` must resolve the task differently |
-| Security group source = another group | Evaluated by group membership | Evaluated: Floci maps members to task addresses and writes accept/drop rules (nftables). Verified 2026-12-05 for peers that existed when the app task started | Group-to-group rules can be rehearsed between tasks |
 | ALB security groups | Evaluated | Stored only; the proxy and health checker ignore them | The ALB-to-app rule cannot be validated end to end; the app sees Floci's address as the source |
 | ALB listener ports | 80 / 443 on the ALB | Bound on the Floci host; must be published in `deploy/floci/compose.yaml` | A non-privileged port is used locally |
+| Security group source = another group, peer task started later | Evaluated by group membership | Evaluated. Verified 2026-12-08: a client task started after the API task was admitted | Group-to-group rules can be rehearsed in any start order |
+| Security group CIDR rule, source is another task | Union of rules: any matching rule admits the peer | Per-peer drop rules are placed before CIDR rules: a CIDR narrower than 0.0.0.0/0 that contains the peer (a /16) does not admit it, 0.0.0.0/0 does. Verified 2026-12-08 | Between tasks use group references; CIDR rules only reach sources that are not tasks (ALB proxy, host, plain containers) |
+| Security group egress | Evaluated | Evaluated. Verified 2026-12-08: revoking the allow-all egress rule blocks a client whose ingress was allowed. Egress to non-task destinations not tested | "Only talks to X" can be rehearsed for task-to-task traffic |
+| RDS security groups | Evaluated on the DB instance | Not modelled: `describe-db-instances` returns a placeholder `sg-00000000` that does not exist. Not verified with traffic | The DB tier rule can only be designed, not rehearsed |
+
 
 Not tested yet: signed Content-Length, `If-None-Match` on PUT, bucket policy, security groups, SSE.
 
@@ -28,7 +32,7 @@ Not tested yet: signed Content-Length, `If-None-Match` on PUT, bucket policy, se
 - Content-Type firmado: NO enforced (AWS: 403 SignatureDoesNotMatch). El backend lo verifica con HeadObject y una lista de tipos permitidos.
 - Pendiente de probar: Content-Length firmado, If-None-Match, bucket policy, security groups.
 
-# No hay AWS_ACCESS_KEY_ID en el task definition, a propósito. En AWS real, S3_ENDPOINT y S3_PUBLIC_ENDPOINT van vacíos y S3_USE_PATH_STYLE en false, y el bucket real sale de la configuración del entorno.
+### No hay AWS_ACCESS_KEY_ID en el task definition, a propósito. En AWS real, S3_ENDPOINT y S3_PUBLIC_ENDPOINT van vacíos y S3_USE_PATH_STYLE en false, y el bucket real sale de la configuración del entorno.
 
 -----
 

@@ -3,7 +3,6 @@
 # Una nota de diseño para tus apuntes de redes: 
 usamos una sola subred (us-east-1a). En AWS real se indican al menos dos zonas de disponibilidad, para sobrevivir a la caída de una. Lo retomaremos al diseñar tu VPC.
 
-
 # S3
 Primer paso, solo infraestructura (con el entorno cargado). Algunas de estas operaciones pueden no estar implementadas en Floci; si alguna falla, pega el mensaje y no insistas:
 
@@ -52,12 +51,22 @@ git switch -c ci/docker-build
 git add .github/workflows/ci.yml
 git commit -m 'ci: verify that the Docker image builds'
 git push -u origin HEAD
-gh pr create --fill && gh pr checks --watch
+gh pr create --fill 
+sleep 15 && gh pr checks --watch
 gh pr merge --squash --delete-branch
 ```
-Con --squash, el título del PR se convierte en el mensaje del commit en main. Escríbelo con tu convención (fix(scripts): ...), porque ese es el que queda en el historial.
 
+### SI se a hecho un `add` sin commit y no en la rama `main`
+```bash
+git fetch origin
+git switch -c feat/bootstrap-base-secret-runbook   # el commit 6eb0dd7 viaja con la rama
+git branch -f main origin/main                     # main local vuelve al remoto
+git status --short                                 # debe mostrar el runbook sin versionar
 ```
+Y luego volver al procedimiento del CI
+
+
+Con --squash, el título del PR se convierte en el mensaje del commit en main. Escríbelo con tu convención (fix(scripts): ...), porque ese es el que queda en el historial.
 
 ================================
 ## docs/architecture - Diagrams
@@ -65,3 +74,13 @@ Con --squash, el título del PR se convierte en el mensaje del commit en main. E
 Formato	Úsalo para	Por qué
 Mermaid (.mmd)	Secuencias, flujos, dependencias entre módulos	Es texto: los diffs se leen en un PR y los puedo generar y validar yo
 draw.io (.drawio.svg)	Topología: VPC, subnets, security groups, ALB, iconos de AWS	Mermaid no sabe dibujar anidamiento de red con claridad; draw.io tiene librerías de iconos AWS
+
+
+## Muestra las tareas
+```bash
+task=$(aws ecs list-tasks --cluster project-logistic --service-name project-logistic-api \
+  --query 'taskArns[0]' --output text)
+docker inspect "floci-aws-ecs-${task##*/}-api" --format '{{json .Config.Env}}' |
+  jq -r '.[]' | grep -Ei '^(AWS_|DB_|S3_|DATABASE|MYSQL)' |
+  sed -E 's/((PASS|SECRET|TOKEN)[^=]*)=.*/\1=<redacted>/I'
+```

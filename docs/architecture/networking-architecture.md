@@ -66,7 +66,7 @@ Everything published on the host is bound to `127.0.0.1`: the local API (`8080`)
 | Security group filtering on awsvpc tasks: ingress by CIDR and source group, egress, start order | Implemented in Floci (opt-in). Verified (Floci, 2026-12-08). A CIDR narrower than 0.0.0.0/0 does not admit other tasks. RDS security groups not modelled. egress verified for non-task destinations (Floci, 2026-12-08). **Not verified on AWS** |
 | TLS between the application and the database | Not implemented |
 | TLS on any HTTP path | Not implemented (HTTP everywhere) |
-
+| `pl-app` egress limited to the storage and database endpoints | Implemented (`deploy/ecs/bootstrap-network.sh`). Verified (Floci, 2026-12-08): the task's egress chain holds only the Floci:4566 and Floci:7001 rules and the deployment smoke test passes (109/109). AWS equivalent (3306 to the database group by reference, 443 to S3 through an endpoint or NAT) **Planned; not verified on AWS** |
 
 
 ## Quirks already observed

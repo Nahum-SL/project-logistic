@@ -2,7 +2,7 @@
 # Creates the network resources of the API in the emulator: security groups, an
 # Application Load Balancer, a target group and a listener. Idempotent.
 #
-# Requires: eval "$(floci env --host localhost)"
+# Requires: eval "$(floci env --host localhost)"; tools: aws, jq, docker.
 set -euo pipefail
 
 listener_port="${LISTENER_PORT:-8088}"
@@ -26,12 +26,36 @@ ensure_sg() { # NAME DESCRIPTION
   echo "$id"
 }
 
-# authorize SG ARGS...: ignores only "rule already exists".
-authorize() {
-  local out
-  if ! out=$(aws ec2 authorize-security-group-ingress "$@" 2>&1); then
-    grep -qi 'duplicate' <<<"$out" || { echo "$out" >&2; return 1; }
+# rule_present DIRECTION SG PORT KIND VALUE: does the group already have a TCP rule
+# on PORT for that CIDR (KIND=cidr) or source group (KIND=group)? The emulator
+# does not reject a repeated rule, it stores it twice, so the check is ours.
+rule_present() {
+  local key=IpPermissions
+  [[ "$1" == egress ]] && key=IpPermissionsEgress
+  aws ec2 describe-security-groups --group-ids "$2" --output json |
+    jq -e --arg sg "$2" --arg key "$key" --arg kind "$4" --argjson port "$3" --arg value "$5" '
+      [.SecurityGroups[] | select(.GroupId == $sg)[$key][]
+       | select(.IpProtocol == "tcp" and .FromPort == $port)
+       | if $kind == "group" then .UserIdGroupPairs[]?.GroupId else .IpRanges[]?.CidrIp end]
+      | index($value) != null' >/dev/null
+}
+
+# ensure_rule DIRECTION SG PORT KIND VALUE [DESCRIPTION]: adds the TCP rule unless
+# it is already there.
+ensure_rule() {
+  local direction=$1 sg=$2 port=$3 kind=$4 value=$5 description=${6:-} perm
+  if rule_present "$direction" "$sg" "$port" "$kind" "$value"; then
+    return 0
   fi
+  if [[ "$kind" == group ]]; then
+    perm="IpProtocol=tcp,FromPort=$port,ToPort=$port,UserIdGroupPairs=[{GroupId=$value}]"
+  elif [[ -n "$description" ]]; then
+    perm="IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=$value,Description=$description}]"
+  else
+    perm="IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=$value}]"
+  fi
+  aws ec2 "authorize-security-group-${direction}" --group-id "$sg" \
+    --ip-permissions "$perm" >/dev/null
 }
 
 # authorize_egress SG ARGS...: same, for egress rules.
@@ -45,15 +69,33 @@ authorize_egress() {
 sg_alb=$(ensure_sg pl-alb 'project-logistic: load balancer')
 sg_app=$(ensure_sg pl-app 'project-logistic: API tasks')
 
-authorize --group-id "$sg_alb" --protocol tcp --port "$listener_port" --cidr 0.0.0.0/0
-authorize --group-id "$sg_app" --protocol tcp --port 8080 --source-group "$sg_alb"
+ensure_rule ingress "$sg_alb" "$listener_port" cidr 0.0.0.0/0
+ensure_rule ingress "$sg_app" 8080 group "$sg_alb"
 
 # Floci only: its ALB proxy reaches the tasks from Floci's own address, not from
 # a member of pl-alb, so the rule above never matches. Remove for AWS.
 floci_cidr=$(docker network inspect floci-net -f '{{(index .IPAM.Config 0).Subnet}}')
 [[ -n "$floci_cidr" ]] || die "cannot read the floci-net subnet"
-authorize --group-id "$sg_app" --ip-permissions \
-  "IpProtocol=tcp,FromPort=8080,ToPort=8080,IpRanges=[{CidrIp=${floci_cidr},Description=floci-only: emulated ALB proxy}]"
+ensure_rule ingress "$sg_app" 8080 cidr "$floci_cidr" 'floci-only: emulated ALB proxy'
+
+# Egress: the API only talks to Floci (S3 on 4566 and the database proxy on
+# 7001; DNS is always allowed by the emulator). Verified in Floci to be filtered
+# by IP and port for destinations that are not tasks.
+# On AWS this becomes: 3306 to the database security group (by reference) and
+# 443 to S3 through a gateway endpoint prefix list or the NAT (ADR-003).
+floci_ip=$(docker network inspect floci-net \
+  -f '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}' |
+  awk '$1=="floci"{sub("/.*","",$2); print $2}')
+[[ "$floci_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "cannot find the 'floci' container address on floci-net"
+
+# Drop the allow-all egress rule only after the specific rules are in place, so
+# a failure in between never leaves the group without egress.
+ensure_rule egress "$sg_app" 4566 cidr "${floci_ip}/32" 'floci-only: S3 endpoint'
+ensure_rule egress "$sg_app" 7001 cidr "${floci_ip}/32" 'floci-only: database proxy'
+if ! out=$(aws ec2 revoke-security-group-egress --group-id "$sg_app" --ip-permissions \
+  'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]' 2>&1); then
+  grep -qiE 'notfound|does not exist' <<<"$out" || die "cannot revoke the allow-all egress rule: $out"
+fi
 
 # Egress: the API only talks to Floci (S3 on 4566 and the database proxy on
 # 7001; DNS is always allowed by the emulator). Verified in Floci to be filtered

@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # Recreates the API service behind the load balancer, using the pl-app security
-# group. Run deploy/ecs/bootstrap-network.sh first.
+# group. Run deploy/ecs/bootstrap-network.sh first, and register a task
+# definition (see docs/infraestructure/deploy-runbook.md).
 #
 # Requires: eval "$(floci env --host localhost)"
-#           CLUSTER, SERVICE, TASK_FAMILY exported (no defaults on purpose).
+# Names default to the project's; override with CLUSTER, SERVICE, TASK_FAMILY.
 set -euo pipefail
 
-: "${CLUSTER:?set CLUSTER}" "${SERVICE:?set SERVICE}" "${TASK_FAMILY:?set TASK_FAMILY}"
+cluster="${CLUSTER:-project-logistic}"
+service="${SERVICE:-project-logistic-api}"
+family="${TASK_FAMILY:-project-logistic-api}"
 timeout_s="${HEALTH_TIMEOUT:-120}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+td_status=$(aws ecs describe-task-definition --task-definition "$family" \
+  --query 'taskDefinition.status' --output text 2>/dev/null || true)
+[[ "$td_status" == ACTIVE ]] ||
+  die "no active task definition '$family'; register one first (deploy/ecs/register-taskdef.sh)"
 
 vpc=$(aws ec2 describe-vpcs --query 'Vpcs[?IsDefault]|[0].VpcId' --output text)
 sg_app=$(aws ec2 describe-security-groups \
@@ -22,21 +30,21 @@ for v in "$sg_app" "$tg_arn" "$subnets"; do
   [[ -n "$v" && "$v" != None ]] || die "run bootstrap-network.sh first (missing network resources)"
 done
 
-status=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+status=$(aws ecs describe-services --cluster "$cluster" --services "$service" \
   --query 'services[0].status' --output text 2>/dev/null || true)
 if [[ "$status" == ACTIVE ]]; then
-  echo "deleting existing service $SERVICE"
-  aws ecs delete-service --cluster "$CLUSTER" --service "$SERVICE" --force >/dev/null
+  echo "deleting existing service $service"
+  aws ecs delete-service --cluster "$cluster" --service "$service" --force >/dev/null
   for _ in $(seq 1 30); do
-    s=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+    s=$(aws ecs describe-services --cluster "$cluster" --services "$service" \
       --query 'services[0].status' --output text)
     [[ "$s" == INACTIVE ]] && break
     sleep 2
   done
 fi
 
-aws ecs create-service --cluster "$CLUSTER" --service-name "$SERVICE" \
-  --task-definition "$TASK_FAMILY" --desired-count 1 --launch-type FARGATE \
+aws ecs create-service --cluster "$cluster" --service-name "$service" \
+  --task-definition "$family" --desired-count 1 --launch-type FARGATE \
   --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$sg_app],assignPublicIp=ENABLED}" \
   --load-balancers "targetGroupArn=$tg_arn,containerName=api,containerPort=8080" \
   --health-check-grace-period-seconds 30 >/dev/null

@@ -34,6 +34,14 @@ authorize() {
   fi
 }
 
+# authorize_egress SG ARGS...: same, for egress rules.
+authorize_egress() {
+  local out
+  if ! out=$(aws ec2 authorize-security-group-egress "$@" 2>&1); then
+    grep -qi 'duplicate' <<<"$out" || { echo "$out" >&2; return 1; }
+  fi
+}
+
 sg_alb=$(ensure_sg pl-alb 'project-logistic: load balancer')
 sg_app=$(ensure_sg pl-app 'project-logistic: API tasks')
 
@@ -46,6 +54,26 @@ floci_cidr=$(docker network inspect floci-net -f '{{(index .IPAM.Config 0).Subne
 [[ -n "$floci_cidr" ]] || die "cannot read the floci-net subnet"
 authorize --group-id "$sg_app" --ip-permissions \
   "IpProtocol=tcp,FromPort=8080,ToPort=8080,IpRanges=[{CidrIp=${floci_cidr},Description=floci-only: emulated ALB proxy}]"
+
+# Egress: the API only talks to Floci (S3 on 4566 and the database proxy on
+# 7001; DNS is always allowed by the emulator). Verified in Floci to be filtered
+# by IP and port for destinations that are not tasks.
+# On AWS this becomes: 3306 to the database security group (by reference) and
+# 443 to S3 through a gateway endpoint prefix list or the NAT (ADR-003).
+floci_ip=$(docker network inspect floci-net \
+  -f '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}' |
+  awk '$1=="floci"{sub("/.*","",$2); print $2}')
+[[ "$floci_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "cannot find the 'floci' container address on floci-net"
+
+# Drop the allow-all egress rule only after the specific rules are in place, so
+# a failure in between never leaves the group without egress.
+authorize_egress --group-id "$sg_app" --ip-permissions \
+  "IpProtocol=tcp,FromPort=4566,ToPort=4566,IpRanges=[{CidrIp=${floci_ip}/32,Description=floci-only: S3 endpoint}]" \
+  "IpProtocol=tcp,FromPort=7001,ToPort=7001,IpRanges=[{CidrIp=${floci_ip}/32,Description=floci-only: database proxy}]"
+if ! out=$(aws ec2 revoke-security-group-egress --group-id "$sg_app" --ip-permissions \
+  'IpProtocol=-1,IpRanges=[{CidrIp=0.0.0.0/0}]' 2>&1); then
+  grep -qiE 'notfound|does not exist' <<<"$out" || die "cannot revoke the allow-all egress rule: $out"
+fi
 
 lb_arn=$(aws elbv2 describe-load-balancers \
   --query "LoadBalancers[?LoadBalancerName=='pl-api'].LoadBalancerArn|[0]" --output text)
@@ -74,9 +102,9 @@ if [[ -z "$listener" || "$listener" == None ]]; then
     --default-actions "Type=forward,TargetGroupArn=$tg_arn" >/dev/null
 fi
 
-cat <<EOF
+cat <<OUT
 security groups: pl-alb=$sg_alb pl-app=$sg_app
 load balancer:   $lb_arn
 target group:    $tg_arn
 listener:        http://127.0.0.1:${listener_port}
-EOF
+OUT

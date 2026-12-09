@@ -85,6 +85,8 @@ echo "floci=$floci_ip  rds=${db_host}:${db_port}  gateway=$gateway"
 
 # Per target: no answer -> 0, refused -> 1, answered -> 2, no DNS -> 3.
 # The exit code packs four of these, two bits each, first target in the top bits.
+# The script runs inside the task, so the single quotes are intentional.
+# shellcheck disable=SC2016
 probe_script='rc=0
 for u in "$@"; do
   case "$u" in

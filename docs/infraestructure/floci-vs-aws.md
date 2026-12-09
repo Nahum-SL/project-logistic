@@ -19,7 +19,8 @@ Each row was observed, not assumed. Validate the "AWS" column again before produ
 | ALB listener ports | 80 / 443 on the ALB | Bound on the Floci host; must be published in `deploy/floci/compose.yaml` | A non-privileged port is used locally |
 | Security group source = another group, peer task started later | Evaluated by group membership | Evaluated. Verified 2026-12-08: a client task started after the API task was admitted | Group-to-group rules can be rehearsed in any start order |
 | Security group CIDR rule, source is another task | Union of rules: any matching rule admits the peer | Per-peer drop rules are placed before CIDR rules: a CIDR narrower than 0.0.0.0/0 that contains the peer (a /16) does not admit it, 0.0.0.0/0 does. Verified 2026-12-08 | Between tasks use group references; CIDR rules only reach sources that are not tasks (ALB proxy, host, plain containers) |
-| Security group egress | Evaluated | Evaluated. Verified 2026-12-08: revoking the allow-all egress rule blocks a client whose ingress was allowed. Egress to non-task destinations not tested | "Only talks to X" can be rehearsed for task-to-task traffic |
+| Security group egress to destinations that are not tasks | Evaluated | Evaluated by IP and port. Verified 2026-12-08: with egress limited to Floci:4566 and the RDS endpoint, another port on the same IP and another IP were dropped; the allowed ones connected | "The API only talks to S3 and the database" can be rehearsed |
+| RDS endpoint | A dedicated address in the VPC | The same address as Floci (`172.20.0.2`), port 7001 | An egress rule to Floci's /32 covers both S3 (4566) and the database (7001) |
 | RDS security groups | Evaluated on the DB instance | Not modelled: `describe-db-instances` returns a placeholder `sg-00000000` that does not exist. Not verified with traffic | The DB tier rule can only be designed, not rehearsed |
 
 

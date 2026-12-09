@@ -16,3 +16,15 @@ Cause of the /16 behaviour, from `nft list table inet floci_sg` on the API task:
     ip saddr 172.20.0.0/16 tcp dport 8080 accept   <- CIDR rule, evaluated after
 
 RDS: `describe-db-instances` reports security group `sg-00000000`, which does not exist as a group.
+
+## Notes
+## Egress to non-task destinations (`experiment-sg-egress.sh`)
+
+| Target | Allow-all egress | Egress limited to floci:4566 and the RDS endpoint |
+|---|---|---|
+| floci:4566 | connected | connected |
+| RDS 172.20.0.2:7001 | connected | connected |
+| floci:9 (same IP, other port) | refused | dropped |
+| gateway:9 (other IP) | refused | dropped |
+
+Egress is filtered by IP and port. The RDS endpoint shares Floci's address.

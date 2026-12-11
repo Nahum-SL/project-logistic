@@ -5,8 +5,8 @@ How to bring the API up on the Floci AWS emulator from an empty environment, and
 | | |
 |---|---|
 | Environment | Local, Floci 2.5.0 (`deploy/floci/up.sh`) |
-| Status of the scripts | Implemented. `deploy.sh`, `bootstrap-iam.sh`, `bootstrap-network.sh`, `bootstrap-service.sh` and `verify-iam.sh` were run end to end. `bootstrap-base.sh` and `bootstrap-database.sh` were run on an existing environment (no-op). `bootstrap-secret.sh` is new |
-| Rehearsed from scratch | **No.** Steps 3 to 5 have not been run on an empty Floci. Mark this line when someone does |
+| Status of the scripts | Implemented and Verified (Floci) |
+| Rehearsed from scratch | **Yes**, 2026-12-09 on Floci 2.5.0: steps 1 to 10 ran on an empty Floci with no manual intervention, the smoke test passed (109/109), `deploy.sh` rolled a second revision, and `describe-environment.sh` matched the environment that had been built by hand |
 | AWS | Not applicable yet. Differences are listed in `floci-vs-aws.md` |
 
 ## Prerequisites
@@ -37,6 +37,30 @@ Run from the repository root.
 
 Step 8 is only needed the first time: `deploy.sh` needs an existing service and `bootstrap-service.sh` needs a registered task definition.
 
+## Resetting Floci to empty
+
+```bash
+deploy/floci/reset.sh
+deploy/floci/up.sh        # must print "Container floci Started"; "Running" means the reset did not happen
+```
+
+Floci keeps its state in Docker volumes and recreates the containers it manages while it is running, so deleting containers is not enough: the script stops Floci first, then removes what it created, and fails if any Floci volume is left. It also deletes the Terraform state in `infra/floci/`, which describes resources that no longer exist.
+
+This deletes everything in Floci: the emulated database, the bucket contents and the images. The local MariaDB on port 3307 is a different stack and is not touched. After it, start again at step 1 (and `docker compose up -d api` to reattach the local API to the new network).
+
+## Comparing environments
+
+`deploy/ecs/describe-environment.sh` prints one normalized line per resource (names, settings and rules; no IDs, ARNs or revision numbers). Save it before a change and compare afterwards:
+
+```bash
+deploy/ecs/describe-environment.sh > /tmp/before.txt
+# ... change something, or rebuild the environment ...
+deploy/ecs/describe-environment.sh > /tmp/after.txt
+diff /tmp/before.txt /tmp/after.txt
+```
+
+A value the emulator cannot return is printed as `n/a`; a missing resource shows up as a difference. This is how the rehearsal proved that the scripts rebuild the same environment.
+
 ## Shipping a change
 
 ```bash
@@ -59,6 +83,7 @@ deploy/ecs/deploy.sh
 
 ## Notes
 
+- Floci stores a repeated security group rule twice instead of rejecting it as AWS does, so `bootstrap-network.sh` checks whether a rule exists before adding it. Running it again is safe.
 - The security group rules marked `floci-only` (ALB proxy ingress and the egress to Floci's address) exist because of how the emulator behaves. Remove them when moving to AWS; see `floci-vs-aws.md`.
 - `bootstrap-database.sh` and `bootstrap-secret.sh` pass passwords as command-line arguments. That is acceptable against a local emulator and not on AWS.
 - This runbook creates the emulator's resources by script. There is no infrastructure as code yet; that is the next step before AWS.

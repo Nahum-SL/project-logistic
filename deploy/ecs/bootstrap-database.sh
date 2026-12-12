@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Creates the RDS instance, the least-privilege application user and applies the
-# migrations (with the master user: they run DDL). Idempotent.
+# Creates the least-privilege application user in the RDS instance that Terraform
+# manages and applies the migrations (with the master user: they run DDL).
+# Idempotent.
 #
 # Requires: eval "$(floci env --host localhost)"; tools: aws, jq, docker, migrate.
 # SQL runs through a mariadb client container on floci-net, so no host client is needed.
 # Credentials, exported by the caller (do not hard-code them):
 #   RDS_MASTER_USER RDS_MASTER_PASSWORD RDS_APP_USER RDS_APP_PASSWORD
-# The master password is passed to `aws` and `migrate` as an argument, so it is
-# visible to local processes while they run: fine for the emulator only.
+# The master password is passed to `migrate` as an argument, so it is visible to
+# local processes while it runs: fine for the emulator only.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -38,17 +39,13 @@ sql_quote() { # VALUE -> value escaped for use inside a single-quoted SQL string
 }
 
 # --- Instance --------------------------------------------------------------
+# The instance itself is created by Terraform (infra/floci/database.tf).
 state=$(aws rds describe-db-instances --db-instance-identifier "$instance" \
   --query 'DBInstances[0].DBInstanceStatus' --output text 2>/dev/null || true)
 if [[ -z "$state" || "$state" == None ]]; then
-  log "creating $instance"
-  aws rds create-db-instance --db-instance-identifier "$instance" \
-    --engine mariadb --engine-version 11.4.5 --db-instance-class db.t3.micro \
-    --allocated-storage 20 --db-name "$db_name" --port 7001 \
-    --master-username "$RDS_MASTER_USER" --master-user-password "$RDS_MASTER_PASSWORD" >/dev/null
-else
-  log "$instance exists ($state)"
+  die "$instance does not exist; run terraform apply in infra/floci first"
 fi
+log "$instance found ($state)"
 
 deadline=$((SECONDS + timeout))
 while ((SECONDS < deadline)); do

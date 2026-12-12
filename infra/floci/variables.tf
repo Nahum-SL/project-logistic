@@ -32,3 +32,20 @@ variable "secret_recovery_window_days" {
   type        = number
   default     = 0
 }
+
+variable "rds_master_username" {
+  description = "Master user of the database, used for migrations. Pass it with TF_VAR_rds_master_username."
+  type        = string
+}
+
+variable "rds_master_password" {
+  description = "Master password of the database. Pass it with TF_VAR_rds_master_password; never write it in a .tf or .tfvars file."
+  type        = string
+  sensitive   = true
+}
+
+variable "database_port" {
+  description = "Port of the database endpoint. Floci publishes database instances on 7001-7099."
+  type        = number
+  default     = 7001
+}

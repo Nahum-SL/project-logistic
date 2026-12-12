@@ -49,3 +49,21 @@ variable "database_port" {
   type        = number
   default     = 7001
 }
+
+variable "listener_port" {
+  description = "Port of the load balancer listener, published by Floci on localhost."
+  type        = number
+  default     = 8088
+}
+
+variable "floci_network_cidr" {
+  description = "Subnet of the floci-net Docker network. Read it with: docker network inspect floci-net -f '{{(index .IPAM.Config 0).Subnet}}'"
+  type        = string
+  default     = "172.20.0.0/16"
+}
+
+variable "floci_address" {
+  description = "Address of the floci container on floci-net (S3 endpoint and database proxy). Read it with: docker network inspect floci-net and look for the container named floci."
+  type        = string
+  default     = "172.20.0.2"
+}

@@ -5,7 +5,7 @@ How to bring the API up on the Floci AWS emulator from an empty environment, and
 | | |
 |---|---|
 | Environment | Local, Floci 2.5.0 (`deploy/floci/up.sh`) |
-| Status of the automation | Implemented and Verified (Floci). The base resources are managed with Terraform (`infra/floci/`, see ADR-003); the secret, the IAM roles and the database instance too; the rest is still scripts under `deploy/ecs/` |
+| Status of the automation | Implemented and Verified (Floci). The base resources are managed with Terraform (`infra/floci/`, see ADR-003); the secret, the IAM roles, the database instance and the network too; the rest is still scripts under `deploy/ecs/` |
 | Rehearsed from scratch | **Yes**, 2026-12-09 on Floci 2.5.0: steps 1 to 10 ran on an empty Floci with no manual intervention, the smoke test passed (109/109), `deploy.sh` rolled a second revision, and `describe-environment.sh` matched the environment that had been built by hand. The base resources were rebuilt with Terraform on 2026-12-11: `apply` on an empty Floci, a second `plan` with no changes, and the environment description identical except for one default value (`BucketKeyEnabled: false`, which Terraform sends explicitly) |
 | AWS | Not applicable yet. Differences are listed in `floci-vs-aws.md` |
 
@@ -26,15 +26,14 @@ Run from the repository root.
 |---|---|---|---|
 | 1 | `deploy/floci/up.sh` | The Floci container (ports 4566, 7001-7099, 8088) | `docker ps` shows `floci` as healthy |
 | 2 | `eval "$(floci env --host localhost)"` | Points the AWS CLI at the emulator | `aws sts get-caller-identity` answers |
-| 3 | `set -a; source backend/floci-rds.env; set +a`<br>`export TF_VAR_rds_app_username="$RDS_APP_USER" TF_VAR_rds_app_password="$RDS_APP_PASSWORD" TF_VAR_rds_master_username="$RDS_MASTER_USER" TF_VAR_rds_master_password="$RDS_MASTER_PASSWORD"`<br>`cd infra/floci`<br>`terraform init` (first time only)<br>`terraform apply`<br>`terraform plan`<br>`cd ../..` | ECS cluster, ECR repository (immutable tags), documents bucket with its controls, log group; secret `project-logistic/db-app` with `{username, password}`; execution role `project-logistic-ecs-execution` and task role `project-logistic-api-task` with their inline policies; RDS instance `project-logistic-db` (MariaDB 11.4.5, port 7001), which makes `apply` wait until it is available | `apply` ends with `Apply complete!`; the second `plan` says `No changes` |
+| 3 | `set -a; source backend/floci-rds.env; set +a`<br>`export TF_VAR_rds_app_username="$RDS_APP_USER" TF_VAR_rds_app_password="$RDS_APP_PASSWORD" TF_VAR_rds_master_username="$RDS_MASTER_USER" TF_VAR_rds_master_password="$RDS_MASTER_PASSWORD"`<br>`cd infra/floci`<br>`terraform init` (first time only)<br>`terraform apply`<br>`terraform plan`<br>`cd ../..` | ECS cluster, ECR repository (immutable tags), documents bucket with its controls, log group; secret `project-logistic/db-app` with `{username, password}`; execution role `project-logistic-ecs-execution` and task role `project-logistic-api-task` with their inline policies; RDS instance `project-logistic-db` (MariaDB 11.4.5, port 7001), which makes `apply` wait until it is available; security groups `pl-alb` and `pl-app` (egress limited to Floci, see `floci_only.tf`), ALB `pl-api`, target group `pl-api-tg`, listener 8088 | `apply` ends with `Apply complete!`; the second `plan` says `No changes` |
 | 4 | `deploy/ecs/bootstrap-database.sh` (same shell as step 3: it reads the `RDS_*` variables) | The application user (`SELECT, INSERT, UPDATE` only) and the schema migrations, in the instance Terraform created | Ends with `database ready on 127.0.0.1:7001`; `migrate ... version` prints the latest migration |
 | 5 | `deploy/ecs/verify-iam.sh` | Nothing: checks the task role policy with the IAM simulator (the emulator does not enforce identity policies on S3) | All 6 checks print `PASS` |
-| 6 | `deploy/ecs/bootstrap-network.sh` | Security groups `pl-alb` and `pl-app` (egress limited to Floci), ALB `pl-api`, target group `pl-api-tg`, listener 8088 | Prints the group, load balancer and target group IDs |
-| 7 | `tag=$(git rev-parse --short HEAD)`<br>`uri=$(aws ecr describe-repositories --repository-names project-logistic-api --query 'repositories[0].repositoryUri' --output text)`<br>`docker build -t "$uri:$tag" backend && docker push "$uri:$tag"`<br>`IMAGE_TAG=$tag deploy/ecs/register-taskdef.sh` | First image and task definition | `register-taskdef.sh` prints a revision with status `ACTIVE` |
-| 8 | `deploy/ecs/bootstrap-service.sh` | ECS service behind the target group | Prints `service is healthy` |
-| 9 | `curl -s http://127.0.0.1:8088/health/ready`<br>`BASE_URL=http://127.0.0.1:8088 scripts/smoke-documents.sh` | Nothing | `{"status":"ok"}`; `109 passed, 0 failed` |
+| 6 | `tag=$(git rev-parse --short HEAD)`<br>`uri=$(aws ecr describe-repositories --repository-names project-logistic-api --query 'repositories[0].repositoryUri' --output text)`<br>`docker build -t "$uri:$tag" backend && docker push "$uri:$tag"`<br>`IMAGE_TAG=$tag deploy/ecs/register-taskdef.sh` | First image and task definition | `register-taskdef.sh` prints a revision with status `ACTIVE` |
+| 7 | `deploy/ecs/bootstrap-service.sh` | ECS service behind the target group | Prints `service is healthy` |
+| 8 | `curl -s http://127.0.0.1:8088/health/ready`<br>`BASE_URL=http://127.0.0.1:8088 scripts/smoke-documents.sh` | Nothing | `{"status":"ok"}`; `109 passed, 0 failed` |
 
-Step 7 is only needed the first time: `deploy.sh` needs an existing service and `bootstrap-service.sh` needs a registered task definition.
+Step 6 is only needed the first time: `deploy.sh` needs an existing service and `bootstrap-service.sh` needs a registered task definition.
 
 ## Resetting Floci to empty
 
@@ -77,7 +76,7 @@ deploy/ecs/deploy.sh
 | `bootstrap-service.sh` waits and shows `targets: none` | The task did not start | `aws ecs describe-tasks` for the stop reason; `aws logs tail /ecs/project-logistic-api --since 5m` |
 | `no healthy target` after the task is running | Liveness check failing | Logs as above; the target group checks `/health/live`, not `/health/ready` |
 | `/health/ready` fails but `/health/live` passes | The API cannot reach the database or S3 | Logs; confirm `pl-app` egress still allows `floci:4566` and `floci:7001` (`aws ec2 describe-security-groups --group-names pl-app --query 'SecurityGroups[0].IpPermissionsEgress'`) |
-| `no active task definition` | Step 7 was skipped | Register one with `register-taskdef.sh` |
+| `no active task definition` | Step 6 was skipped | Register one with `register-taskdef.sh` |
 | Terraform fails with `AlreadyExists` | Floci still holds resources the Terraform state does not know about (the reset did not happen, or the state was deleted on its own) | `deploy/floci/reset.sh`, then `deploy/floci/up.sh` and start again; never delete the state alone |
 | Terraform asks for `rds_app_*` or `rds_master_*` variables | The variables were not exported in this shell | Repeat the first two commands of step 3 |
 

@@ -46,6 +46,7 @@ The deployment on Floci was created by imperative, idempotent scripts (`deploy/e
 |---|---|---|
 | Base resources (cluster, repository, bucket and its controls, log group) | Floci | Verified (2026-12-11): applied on an empty Floci, second plan without changes, environment description identical except one default value (`BucketKeyEnabled: false` is sent explicitly) |
 | Secret and IAM (secret `project-logistic/db-app`, execution and task roles) | Floci | Verified (2026-12-11): applied on an empty Floci (14 resources with the base ones), second plan without changes, policies read back as written, `verify-iam.sh` 6/6, secret and role names identical to the reference |
-| Database instance (users and migrations stay in `bootstrap-database.sh`) | Floci | Verified (2026-12-11): applied on an empty Floci (15 resources), second plan without changes, `rds.instance` identical to the reference |
-| Network, service | Floci | Planned |
+| Database instance (users and migrations stay in `bootstrap-database.sh`) | Floci | Implemented; verification pending |
+| Network (security groups, load balancer, target group, listener; emulator rules in `floci_only.tf`) | Floci | Verified (2026-12-12): applied on an empty Floci, second plan without changes, environment description identical, smoke test 109/109 |
+| Service | Floci | Planned |
 | Any stage | AWS | Planned. Not verified on AWS |

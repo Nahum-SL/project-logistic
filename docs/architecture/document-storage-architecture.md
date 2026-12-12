@@ -34,7 +34,7 @@ The sequence is drawn in full in `diagram/document-storage.mmd`.
 | Storage settings | Bucket, region, endpoints, path style, URL lifetime | `backend/internal/platform/config/config.go`, `backend/.env.example` | Implemented |
 | Metadata persistence | `storage_key` column with a unique index | `backend/migrations/000002_add_documents.up.sql`, `000003_unique_document_storage_key.up.sql` | Implemented, Deployed (local MariaDB, Floci RDS) |
 | Amazon S3 bucket | Holds the file bytes under `documents/` | Created manually in Floci (`project-logistic-documents-local`) | Deployed (Floci). No IaC yet |
-| ECS task role | Gives the running task access to the bucket | `deploy/ecs/bootstrap-iam.sh` | Deployed (Floci) |
+| ECS task role | Gives the running task access to the bucket | `infra/floci/iam.tf` | Deployed (Floci) |
 
 ## Workflow
 
@@ -93,7 +93,7 @@ Linking tables to purchases and vehicles are described in `backend/internal/docu
 | Presigned URL lifetime 1 minute to 1 hour, default 15 minutes | Storage settings | Implemented, Verified (unit tests) |
 | Download forced as attachment, never cached | Object Store, handler | Implemented, Verified (smoke on Floci) |
 | Credentials from the AWS SDK default chain only; no static keys in the task definition | `register-taskdef.sh` | Implemented, Verified (Floci task role credentials) |
-| Task role limited to `s3:PutObject` and `s3:GetObject` on `documents/*`, plus `s3:ListBucket` with prefix `documents/*` | `deploy/ecs/bootstrap-iam.sh` | Implemented. Verified with the IAM simulator in Floci (`deploy/ecs/verify-iam.sh`). **Not verified on AWS** |
+| Task role limited to `s3:PutObject` and `s3:GetObject` on `documents/*`, plus `s3:ListBucket` with prefix `documents/*` | `infra/floci/iam.tf` | Implemented. Verified with the IAM simulator in Floci (`deploy/ecs/verify-iam.sh`). **Not verified on AWS** |
 
 `s3:ListBucket` is required because, without it, S3 answers `403` instead of `404` for a missing key and the API would report an internal error instead of `file has not been uploaded`. Floci does not reproduce that behavior.
 

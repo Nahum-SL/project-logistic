@@ -60,7 +60,7 @@ Floci mounts the Docker socket to create the RDS and ECS containers. That is equ
 | RDS | MariaDB 11.8 (the series Amazon RDS supports), reached through the Floci proxy port `7001` | Manual CLI | Deployed (Floci) |
 | Secret | `project-logistic/db-app` with `username` and `password` for the application account | Manual CLI | Deployed (Floci) |
 | Log group | `/ecs/project-logistic-api` | Manual CLI | Deployed (Floci) |
-| IAM roles | Execution role and task role | `deploy/ecs/bootstrap-iam.sh` | Implemented, Deployed (Floci) |
+| IAM roles | Execution role and task role | `infra/floci/iam.tf` | Implemented, Deployed (Floci) |
 | S3 bucket | `project-logistic-documents-local` | Manual CLI | Deployed (Floci) |
 
 Only the task definition and the IAM roles are versioned as scripts. The other resources were created by hand and there is no infrastructure as code yet (see Known limitations).

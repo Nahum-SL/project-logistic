@@ -157,3 +157,29 @@ jobs:
 
       - name: Up again
         run: migrate -path migrations -database "$DATABASE_URL" up
+  terraform:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The workflow default is backend/; the configuration lives elsewhere.
+    defaults:
+      run:
+        working-directory: infra/floci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      # No backend and a read-only lock file: no state is touched, and the job
+      # fails if .terraform.lock.hcl does not match the providers in use.
+      - name: Init
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: terraform validate

@@ -11,7 +11,7 @@
 # Everything created here is removed on exit. The API stays reachable through
 # the load balancer during the run.
 #
-# Requires: eval "$(floci env --host localhost)", and bootstrap-network.sh and
+# Requires: eval "$(floci env --host localhost)", and the Terraform stack (infra/floci) applied, and
 # bootstrap-service.sh already run. The client task definition must use an
 # image with sh and wget (busybox).
 set -euo pipefail

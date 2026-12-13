@@ -20,8 +20,8 @@ The deployment on Floci was created by imperative, idempotent scripts (`deploy/e
 2. **One root configuration per environment**, starting with `infra/floci/`. There are no modules until a second environment (AWS) needs to reuse something; before that they would only add indirection.
 3. **Emulator specifics are isolated.** The provider block of `infra/floci/providers.tf` (test credentials, per-service endpoints, skipped validations) is the only place that knows about Floci today. Resources that exist only because of the emulator (the `floci-only` security group rules) will live in a single file, `floci_only.tf`, so they can be removed in one step.
 4. **State is local and not versioned** while the target is Floci (`.gitignore` excludes `*.tfstate*` and `tfplan`). It belongs to one emulator instance and is deleted together with it by `deploy/floci/reset.sh`. On AWS it moves to a remote backend with locking.
-5. **Out of Terraform's scope:** database users and migrations (they are not AWS resources; `migrate` applies them), building and pushing the image, and the task definition revision of each deployment. `deploy.sh` registers a new revision per commit, so the ECS service will ignore changes to its task definition instead of fighting the script.
-6. **Migration is stage by stage.** A stage moves when Terraform builds the same environment as its script and the comparison proves it; the script is then removed. Order: base resources, secret and IAM, database, network, service.
+5. **Out of Terraform's scope:** database users and migrations (they are not AWS resources; `migrate` applies them), building and pushing the image, the task definition revision of each deployment, and the ECS service. The service is the deployment unit: it needs an image already pushed and a registered task definition, and `deploy.sh` replaces its revision on every release. Terraform could only create it once and then ignore every attribute that changes, and it would need a flag to skip it before the first image exists (otherwise a later `plan` without the flag proposes to destroy it). `bootstrap-service.sh` keeps that role, next to `register-taskdef.sh` and `deploy.sh`, which form the deployment path. Decided on 2026-12-12; revisit it when a pipeline owns deployments on AWS.
+6. **Migration is stage by stage.** A stage moves when Terraform builds the same environment as its script and the comparison proves it; the script is then removed. Order: base resources, secret and IAM, database, network.
 
 ## How a stage is verified
 
@@ -46,7 +46,7 @@ The deployment on Floci was created by imperative, idempotent scripts (`deploy/e
 |---|---|---|
 | Base resources (cluster, repository, bucket and its controls, log group) | Floci | Verified (2026-12-11): applied on an empty Floci, second plan without changes, environment description identical except one default value (`BucketKeyEnabled: false` is sent explicitly) |
 | Secret and IAM (secret `project-logistic/db-app`, execution and task roles) | Floci | Verified (2026-12-11): applied on an empty Floci (14 resources with the base ones), second plan without changes, policies read back as written, `verify-iam.sh` 6/6, secret and role names identical to the reference |
-| Database instance (users and migrations stay in `bootstrap-database.sh`) | Floci | Implemented; verification pending |
-| Network (security groups, load balancer, target group, listener; emulator rules in `floci_only.tf`) | Floci | Verified (2026-12-12): applied on an empty Floci, second plan without changes, environment description identical, smoke test 109/109 |
-| Service | Floci | Planned |
+| Database instance (users and migrations stay in `bootstrap-database.sh`) | Floci | Verified (2026-12-11): applied on an empty Floci (15 resources), second plan without changes, `rds.instance` identical to the reference |
+| Network (security groups, load balancer, target group, listener; emulator rules in `floci_only.tf`) | Floci | Verified (2026-12-12): applied on an empty Floci, second plan without changes, environment description identical, service healthy behind the load balancer and smoke test 109/109 |
+| ECS service | Floci | Not migrated by decision (see Decision, point 5): it stays in `bootstrap-service.sh` |
 | Any stage | AWS | Planned. Not verified on AWS |

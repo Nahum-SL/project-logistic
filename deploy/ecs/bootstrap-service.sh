@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recreates the API service behind the load balancer, using the pl-app security
-# group. Run deploy/ecs/bootstrap-network.sh first, and register a task
+# group. Run terraform apply in infra/floci first, and register a task
 # definition (see docs/infraestructure/deploy-runbook.md).
 #
 # Requires: eval "$(floci env --host localhost)"
@@ -27,7 +27,7 @@ tg_arn=$(aws elbv2 describe-target-groups \
 subnets=$(aws ec2 describe-subnets \
   --query "Subnets[?VpcId=='$vpc']|[0:2].SubnetId" --output text | tr '\t' ',')
 for v in "$sg_app" "$tg_arn" "$subnets"; do
-  [[ -n "$v" && "$v" != None ]] || die "run bootstrap-network.sh first (missing network resources)"
+  [[ -n "$v" && "$v" != None ]] || die "run terraform apply in infra/floci first (missing network resources)"
 done
 
 status=$(aws ecs describe-services --cluster "$cluster" --services "$service" \

@@ -118,7 +118,7 @@ base_url="http://127.0.0.1:${listener_port}"
 
 tg_arn="$(aws elbv2 describe-target-groups --names pl-api-tg \
   --query 'TargetGroups[0].TargetGroupArn' --output text)" ||
-  die "target group pl-api-tg not found; run deploy/ecs/bootstrap-network.sh"
+  die "target group pl-api-tg not found; run terraform apply in infra/floci"
 
 # The emulated ALB forwards to every target when none is healthy, so a 200
 # through the listener proves nothing. Require explicit "healthy" targets first.

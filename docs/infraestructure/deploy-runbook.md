@@ -82,8 +82,8 @@ deploy/ecs/deploy.sh
 
 ## Notes
 
-- Floci stores a repeated security group rule twice instead of rejecting it as AWS does, so `bootstrap-network.sh` checks whether a rule exists before adding it. Running it again is safe.
+- Floci stores a repeated security group rule twice instead of rejecting it as AWS does. Terraform declares each rule once, so this only matters for rules added by hand.
 - The security group rules marked `floci-only` (ALB proxy ingress and the egress to Floci's address) exist because of how the emulator behaves. Remove them when moving to AWS; see `floci-vs-aws.md`.
-- `bootstrap-database.sh` and `bootstrap-secret.sh` pass passwords as command-line arguments. That is acceptable against a local emulator and not on AWS.
+- `bootstrap-database.sh` passes passwords as command-line arguments. That is acceptable against a local emulator and not on AWS.
 - Terraform keeps its state in `infra/floci/terraform.tfstate`, which is not versioned and belongs to one Floci instance: `reset.sh` deletes both together. The state can hold secrets, so it is never committed.
 - The scripts under `deploy/ecs/` are being replaced by Terraform stage by stage (ADR-003). Until a stage is migrated, its script remains the source of truth.

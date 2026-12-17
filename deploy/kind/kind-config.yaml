@@ -1,0 +1,24 @@
+# Local learning cluster for the API (ADR-005): one control plane and one worker,
+# sized for a machine with 4 GB of RAM that also runs Floci.
+#
+#   kind create cluster --name project-logistic --config deploy/kind/kind-config.yaml
+#
+# Host port 8090 is mapped to port 80 of the control-plane node for the ingress
+# controller (phase 2); 8088 is already taken by the emulated ALB of Floci.
+# Port mappings cannot be added to a running cluster, so they are declared now.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8090
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  - role: worker

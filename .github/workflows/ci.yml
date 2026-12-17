@@ -98,12 +98,12 @@ jobs:
 
       - name: Syntax check
         run: |
-          for script in deploy/ecs/*.sh deploy/floci/*.sh scripts/*.sh; do
+          for script in deploy/ecs/*.sh deploy/floci/*.sh deploy/kind/*.sh scripts/*.sh; do
             bash -n "$script"
           done
 
       - name: ShellCheck
-        run: shellcheck deploy/ecs/*.sh deploy/floci/*.sh scripts/*.sh
+        run: shellcheck deploy/ecs/*.sh deploy/floci/*.sh deploy/kind/*.sh scripts/*.sh
 
   docker:
     name: Docker image build

@@ -40,7 +40,7 @@ The application is already suited to it: one stateless container image, configur
 
 | # | Phase | Practices applied | Exit criterion |
 |---|---|---|---|
-| 0 | Tools and cluster | kind cluster with 1 control-plane and 2 workers, a CNI that enforces NetworkPolicy, `kubectl`, `kubeconform` | `kubectl get nodes` shows 3 ready nodes |
+| 0 | Tools and cluster | kind cluster with 1 control-plane and 1 worker (the machine has 4 GB of RAM), default network plugin checked for NetworkPolicy enforcement, `kubectl`, `kubeconform` | `kubectl get nodes` shows 2 ready nodes and `deploy/kind/check-netpol.sh` reports enforcement |
 | 1 | Run the API | Namespace, Deployment, ClusterIP Service, ConfigMap, Secret, resource requests and limits, startup, liveness and readiness probes, non-root user, `readOnlyRootFilesystem`, all capabilities dropped, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false` | Smoke test passes through `kubectl port-forward` |
 | 2 | Traffic and rollouts | Ingress controller, two replicas, `maxUnavailable: 0`, PodDisruptionBudget, topology spread, graceful shutdown | The relay loop of `deploy.sh` sees no failed request during a rollout |
 | 3 | Isolation | Default-deny NetworkPolicy plus explicit allows (ingress controller to API; API to Floci on 4566 and 7001), Pod Security Admission `restricted`, minimal RBAC | A pod without the allow rule cannot reach the API or Floci |
@@ -51,7 +51,7 @@ The application is already suited to it: one stateless container image, configur
 ## Open risks
 
 - A kind node is a Docker container, so reaching Floci (database proxy on 7001, S3 on 4566) depends on attaching the nodes to the `floci-net` network or on host addresses. Phase 1 has to prove this before anything else.
-- The default kind CNI may not enforce NetworkPolicy; phase 0 installs one that does, or phase 3 would pass by accident.
+- Whether the default kind network plugin enforces NetworkPolicy depends on its version, so it is measured with `deploy/kind/check-netpol.sh` instead of assumed. It was checked on kind v0.33.0 and enforces; the check must be repeated after upgrading kind.
 - Two runtimes mean double maintenance until ECS is retired. The checks in decision 2 limit how long that lasts.
 
 ## Out of scope
@@ -62,4 +62,5 @@ Service mesh, operators, multi-cluster, GitOps tooling and running the database 
 
 | Phase | Status |
 |---|---|
-| 0 to 6 | Planned. Nothing implemented or verified |
+| 0 | Verified (2026-12-16): kind v0.33.0, node image v1.37.0, `kubectl` v1.38.0 (one minor version ahead of the server). Two nodes ready. The default network plugin enforces NetworkPolicy (`check-netpol.sh`). With the Floci stack running, the machine used about 2.0 GB of 4.9 GB; the control-plane node takes about 850 MiB and the worker about 256 MiB |
+| 1 to 6 | Planned. Nothing implemented or verified |

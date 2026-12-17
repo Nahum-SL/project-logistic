@@ -16,8 +16,7 @@ command -v kubectl >/dev/null || die "missing dependency: kubectl"
 context=$(kubectl config current-context)
 [[ "$context" == kind-* ]] || die "context '$context' is not a kind cluster; refusing to run"
 
-cleanup() { kubectl delete namespace "$ns" --ignore-not-found --wait=false >/dev/null 2>&1 || true; }
-trap cleanup EXIT
+trap 'kubectl delete namespace "$ns" --ignore-not-found --wait=false >/dev/null 2>&1 || true' EXIT
 kubectl delete namespace "$ns" --ignore-not-found >/dev/null
 
 log "creating pods in namespace $ns"

@@ -84,3 +84,25 @@ docker inspect "floci-aws-ecs-${task##*/}-api" --format '{{json .Config.Env}}' |
   jq -r '.[]' | grep -Ei '^(AWS_|DB_|S3_|DATABASE|MYSQL)' |
   sed -E 's/((PASS|SECRET|TOKEN)[^=]*)=.*/\1=<redacted>/I'
 ```
+
+
+## Diccionario
+Prefijos AWS:
+
+"acls" Access Control List
+
+
+# TERRAFORM
+Eso es justo lo que la etapa de red con Terraform evita: cada regla es un recurso con nombre, y no se puede declarar dos veces sin que el validate falle.
+
+
+## Cómo está organizado
+- `network.tf` define lo que también existirá en AWS: los grupos pl-alb y pl-app, la regla de entrada del ALB en el puerto 8088, la regla de la app desde el ALB por referencia de grupo, el ALB pl-api, el target group y el listener. Los parámetros de salud son los del script (/health/live, intervalo 5, umbrales 2/2).
+
+- `floci_only.tf` reúne solo lo que existe por el emulador: la regla de entrada del proxy del ALB (el CIDR de floci-net) y las dos reglas de salida hacia Floci en 4566 y 7001. Al pasar a AWS se borra ese archivo y se sustituye por las reglas reales (3306 al grupo de la base, 443 a S3).
+Variables nuevas: listener_port (8088), floci_network_cidr (172.20.0.0/16) y floci_address (172.20.0.2). El script los leía de Docker al ejecutarse; en Terraform son valores explícitos, con el comando para comprobarlos en la descripción. Si tu red de Docker cambiara, el plan te lo diría.
+
+### Dos decisiones que conviene conocer
+`pl-alb` declara su egress `allow-all`. Terraform elimina por sí mismo la regla `allow-all` por defecto de un grupo que crea (así lo hace `AWS`), y tu referencia la mantiene en `pl-alb`. La declaro para conservar el comportamiento actual. En `AWS` lo natural será acotarla al puerto 8080 de `pl-app`, pero eso es un cambio de diseño y no de equivalencia, así que va aparte.
+
+`pl-app` no tiene egress `allow-all`: Terraform la revoca al crearlo, y solo quedan las dos reglas de Floci. Es lo que ya tenías, y ya probamos que el revoke no genera duplicados.

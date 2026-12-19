@@ -1,0 +1,27 @@
+# Non-secret configuration, with the same keys as the ECS task definition
+# (deploy/ecs/register-taskdef.sh). DB_USER and DB_PASSWORD come from the
+# api-db Secret and the AWS credentials from api-aws; both are created by
+# deploy/kind/apply.sh and never committed.
+#
+# floci resolves because the kind nodes are attached to floci-net
+# (deploy/kind/connect-floci.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: project-logistic
+  labels:
+    app.kubernetes.io/name: project-logistic-api
+    app.kubernetes.io/part-of: project-logistic
+data:
+  APP_ENV: development
+  HTTP_PORT: "8080"
+  DB_HOST: floci
+  DB_PORT: "7001"
+  DB_NAME: project_logistic
+  S3_BUCKET: project-logistic-documents-local
+  S3_REGION: us-east-1
+  S3_ENDPOINT: http://floci:4566
+  S3_PUBLIC_ENDPOINT: http://localhost:4566
+  S3_USE_PATH_STYLE: "true"
+  S3_PRESIGN_TTL: 15m

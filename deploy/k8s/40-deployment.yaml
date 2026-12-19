@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: project-logistic
+  labels:
+    app.kubernetes.io/name: project-logistic-api
+    app.kubernetes.io/part-of: project-logistic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: project-logistic-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: project-logistic-api
+        app.kubernetes.io/part-of: project-logistic
+    spec:
+      serviceAccountName: api
+      automountServiceAccountToken: false
+      # No variables are injected for every Service in the namespace.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          # Replaced with the commit tag by deploy/kind/apply.sh. The tag is
+          # never "latest": it would make Kubernetes try to pull it.
+          image: project-logistic-api:unset
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: api-config
+            - secretRef:
+                name: api-db
+            - secretRef:
+                name: api-aws
+          # Allows a slow start without letting the liveness probe kill the pod.
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # Liveness only checks the process; a database outage must not
+          # restart every pod (same reasoning as the ALB target group).
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Readiness removes the pod from the Service while it cannot serve.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Gives the endpoints controller time to stop routing before the
+          # process receives SIGTERM. The image has no shell, so the sleep is
+          # the native one.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # CPU request without a CPU limit, to avoid throttling; memory limit
+          # protects the node.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

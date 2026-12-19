@@ -1,0 +1,12 @@
+# The Pod Security Admission labels make the cluster reject any pod in this
+# namespace that does not meet the "restricted" profile (non-root, no privilege
+# escalation, all capabilities dropped, seccomp profile set).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project-logistic
+  labels:
+    app.kubernetes.io/part-of: project-logistic
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

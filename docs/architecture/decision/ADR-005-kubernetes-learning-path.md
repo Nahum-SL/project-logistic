@@ -63,4 +63,5 @@ Service mesh, operators, multi-cluster, GitOps tooling and running the database 
 | Phase | Status |
 |---|---|
 | 0 | Verified (2026-12-16): kind v0.33.0, node image v1.37.0, `kubectl` v1.38.0 (one minor version ahead of the server). Two nodes ready. The default network plugin enforces NetworkPolicy (`check-netpol.sh`). With the Floci stack running, the machine used about 2.0 GB of 4.9 GB; the control-plane node takes about 850 MiB and the worker about 256 MiB |
-| 1 to 6 | Planned. Nothing implemented or verified |
+| 1 | Verified (2026-12-19): the API runs in namespace `project-logistic` under Pod Security `restricted`, reaches Floci by name, has 0 restarts and QoS class Burstable, and the smoke test passes 109/109 through `kubectl port-forward`. The very first smoke run reported one failed case that was not captured and did not reproduce in the next run; it stays open until it either reappears with logs or is ruled out by repeated runs |
+| 2 to 6 | Planned. Nothing implemented or verified |

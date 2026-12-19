@@ -48,3 +48,7 @@ tfplan
 *.tfstate.*
 *.tfvars
 tfplan
+
+
+# OTHERS
+*png
